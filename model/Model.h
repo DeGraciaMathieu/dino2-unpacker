@@ -33,6 +33,7 @@ struct Model {
     struct Pose {
         std::uint16_t duration;
         Vector root;
+        int advance; ///< distance covered straight ahead since the start
         std::vector<Vector> rotations; ///< one per bone, applied in the order Z, X, Y
     };
     using Animation = std::vector<Pose>;
@@ -41,9 +42,6 @@ struct Model {
     std::vector<Vertex> vertices;
     std::vector<std::array<Corner, 3>> triangles;
     std::vector<Animation> animations;
-    /// Animations stored with this model but made for another skeleton: what
-    /// happens to the character a creature catches.
-    std::vector<Animation> victimAnimations;
 
     /// Position of the texture in video memory, see VideoMemory::page
     std::uint16_t texturePage = 0;
@@ -51,4 +49,9 @@ struct Model {
 
     /// Finds every model of a block loaded at the given address.
     static std::vector<Model> findAll(const Bytes& block, std::uint32_t address);
+
+    /// Finds every animation of a block, whatever its skeleton: the number of
+    /// bones is the one of its poses. Creatures come with the animations of the
+    /// character they catch, and cutscenes have nothing but animations.
+    static std::vector<Animation> findAnimations(const Bytes& block);
 };

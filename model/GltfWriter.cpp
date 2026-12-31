@@ -84,7 +84,7 @@ QJsonObject animation(const Model::Animation& poses, std::size_t bones, int inde
     for (const Model::Pose& pose : poses) {
         times.push_back(static_cast<float>(time));
         time += std::max<int>(pose.duration, 1) / TICKS_PER_SECOND;
-        for (std::int16_t value : pose.root) roots.push_back(value);
+        roots.insert(roots.end(), {float(pose.root[0]), float(pose.root[1]), float(pose.root[2] + pose.advance)});
     }
     const int input = buffer.accessor(times, 1, true);
 

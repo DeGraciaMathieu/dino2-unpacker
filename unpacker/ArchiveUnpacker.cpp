@@ -138,11 +138,13 @@ bool ArchiveUnpacker::saveModels(const Archive& archive) {
     const std::string name = std::filesystem::path(filename).filename().string();
     const bool isCreature = name.size() == 7 && name[0] == 'E';
     std::vector<Skin> skins;
+    std::vector<Model::Animation> others;
     bool saved = true;
     int count = 0;
     for (const Archive::Entry& entry : archive.entries) {
         if (entry.type != Archive::PackedData) continue;
-        for (const Model& model : Model::findAll(entry.data, entry.address)) {
+        const std::vector<Model> models = Model::findAll(entry.data, entry.address);
+        for (const Model& model : models) {
             if (skins.empty()) skins = findSkins(filename, archive);
             const std::string base = filename + ".model." + std::to_string(count++);
             const auto write = [&](const QImage& texture, const std::string& path) {
@@ -161,24 +163,33 @@ bool ArchiveUnpacker::saveModels(const Archive& archive) {
                 textured = true;
             }
             if (!textured) write(QImage(), base + ".glb");
-            saved &= saveVictims(model, base);
+        }
+
+        for (Model::Animation& animation : Model::findAnimations(entry.data)) {
+            const std::size_t bones = animation[0].rotations.size();
+            const bool used = std::any_of(models.begin(), models.end(),
+                                          [&](const Model& model) { return model.bones.size() == bones; });
+            if (!used) others.push_back(std::move(animation));
         }
     }
-    return saved;
+    return saveOtherAnimations(others) && saved;
 }
 
-bool ArchiveUnpacker::saveVictims(const Model& creature, const std::string& base) {
-    // Attacks have a second half, played by Regina, or by a diver under water.
+bool ArchiveUnpacker::saveOtherAnimations(const std::vector<Model::Animation>& others) {
+    // Cutscenes, and the attacks of the creatures, move characters stored in
+    // other files. They are recognised by their number of bones.
     static const struct {
         std::size_t bones;
         const char *model, *texture, *name;
-    } characters[] = {{15, "WEP_P000.DAT", "WP00A.DAT", "regina"}, {14, "WEP_P20A.DAT", "WEP_P20A.DAT", "diver"}};
+    } characters[] = {{15, "WEP_P000.DAT", "WP00A.DAT", "regina"},
+                      {14, "WEP_P20A.DAT", "WEP_P20A.DAT", "diver"},
+                      {21, "E00.DAT", "E00.TEX", "raptor"}};
 
     const std::filesystem::path directory = std::filesystem::path(filename).parent_path();
     bool saved = true;
     for (const auto& character : characters) {
         std::vector<Model::Animation> animations;
-        for (const Model::Animation& animation : creature.victimAnimations) {
+        for (const Model::Animation& animation : others) {
             if (animation[0].rotations.size() == character.bones) animations.push_back(animation);
         }
         if (animations.empty()) continue;
@@ -192,7 +203,7 @@ bool ArchiveUnpacker::saveVictims(const Model& creature, const std::string& base
             for (Model& model : Model::findAll(entry.data, entry.address)) {
                 if (model.bones.size() != character.bones) continue;
                 model.animations = animations;
-                const std::string path = base + ".victim." + character.name + ".glb";
+                const std::string path = filename + ".animations." + character.name + ".glb";
                 saved &= GltfWriter::write(model, memory.page(model.texturePage, model.palette), path);
                 std::cout << "[INFO] Saved " << path << " (" << animations.size() << " animations)\n";
             }

@@ -17,7 +17,7 @@ class ModelsTest : public QObject {
 
     static Bytes bytes(const QByteArray& data) { return Bytes(data.begin(), data.end()); }
 
-    /// Rotations are null, except on the second pose around the x axis of the last bone.
+    /// Walks 130 units per pose, and turns the last bone around x.
     static QByteArray animation(int bones, int poses) {
         QByteArray data;
         appendU32(data, poses);
@@ -25,14 +25,14 @@ class ModelsTest : public QObject {
         for (int pose = 0; pose < poses; ++pose) {
             QByteArray current;
             for (int value : {0, 0, 30 * pose, 30, 0, -900, pose, 0}) appendU16(current, static_cast<quint16>(value));
-            for (int i = 0; i < bones * 3; ++i) appendU16(current, i == bones * 3 - 1 ? 1024 * pose : 0);
+            for (int i = 0; i < bones * 3; ++i) appendU16(current, i == bones * 3 - 1 ? 1024 * pose : i == 1 ? 130 * pose : 0);
             while (current.size() % 4) current.append('\0');
             data += current;
         }
         return data;
     }
 
-    /// A triangle held by the second of two bones, animated, with an animation for a single bone.
+    /// A triangle held by the second of two bones, animated, with an animation for another skeleton.
     static QByteArray animatedModel() {
         const quint32 vertices = MESH_ADDRESS + 0x1c + 2 * 20;
         const quint32 normals = vertices + 3 * 8, triangles = normals + 3 * 8, quads = triangles + 12;
@@ -46,10 +46,10 @@ class ModelsTest : public QObject {
         for (int x : {0, 10, 20}) for (int value : {x, 0, 0, 1}) appendU16(data, value);
         for (int i = 0; i < 3; ++i) for (int value : {0, 0, 4096, 0}) appendU16(data, value);
         for (int value : {0, 1, 2, 0, 0, 0}) appendU16(data, value);
-        const QByteArray own = animation(2, 2);
+        const QByteArray own = animation(2, 3);
         appendU32(data, quads + 8);
         appendU32(data, quads + 8 + own.size());
-        data += own + animation(1, 3);
+        data += own + animation(3, 4);
         return data;
     }
 
@@ -94,9 +94,13 @@ private slots:
         QCOMPARE(int(pose.root[1]), -900);
         QCOMPARE(int(pose.rotations[1][0]), 1024);
 
-        QCOMPARE(model.victimAnimations.size(), std::size_t(1));
-        QCOMPARE(model.victimAnimations[0].size(), std::size_t(3));
-        QCOMPARE(model.victimAnimations[0][0].rotations.size(), std::size_t(1));
+        QCOMPARE(pose.advance, 130);
+        QCOMPARE(int(pose.rotations[0][1]), 0);
+
+        const auto all = Model::findAnimations(bytes(animatedModel()));
+        QCOMPARE(all.size(), std::size_t(2));
+        QCOMPARE(all[1].size(), std::size_t(4));
+        QCOMPARE(all[1][0].rotations.size(), std::size_t(3));
     }
 
     /// The expected matrix was computed by the code of the game itself.

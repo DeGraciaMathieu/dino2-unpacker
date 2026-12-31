@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../archive/Bytes.h"
+#include "Script.h"
 
 /// Cameras and walls of a stage, from the ST*.DAT files. y points down.
 struct Stage {
@@ -19,6 +20,7 @@ struct Stage {
     struct Camera {
         std::array<int, 3> position, target;
         int focal; ///< distance of the screen, for a width of 320
+        bool shown = false; ///< by a zone or by a script
     };
 
     /// Walls stop who comes from their inner side. Areas, with the flag 0x40,
@@ -40,6 +42,7 @@ struct Stage {
     std::vector<Camera> cameras;
     std::vector<Wall> walls;
     std::vector<Zone> zones;
+    std::optional<Script> script;
 
     static std::optional<Stage> parse(const Bytes& block);
     QByteArray toJson() const;

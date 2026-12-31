@@ -95,12 +95,20 @@ starts with the addresses of its sections, three of which are saved as
 
 - 9, the cameras, in the order of the backgrounds: position, distance of the
   screen for a width of 320 pixels, and target;
-- 2, the walls: closed lines seen from above;
+- 2, the walls: closed lines seen from above, with the levels where they exist
+  and the sides that are solid. They only stop who comes from the inner side:
+  an area (flag 0x40) cannot be left, an obstacle cannot be entered;
 - 3, the zones: which camera to show, the level of the ground, the area that
   selects it and the area that keeps it.
 
 The y axis points down, and the ground is at -1000 for each level. With the
 backgrounds, their layers and the models, this is enough to draw a scene again.
+
+## VIEWER
+
+Open `viewer/index.html` in a browser and choose the folder of the game: walk
+in the stages with the cameras of the game, and browse its models, animations,
+pictures and sounds. Nothing is sent, and no game data is included.
 
 ## TESTS
 

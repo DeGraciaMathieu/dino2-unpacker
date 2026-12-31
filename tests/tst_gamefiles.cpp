@@ -30,19 +30,24 @@ private slots:
         QVERIFY2(data.exists(), "DC2_DATA_DIR does not exist");
     }
 
-    void everyStageHasBackgrounds() {
-        const QStringList stages = copy("ST*.DBS");
-        QVERIFY(!stages.isEmpty());
+    void everyStageIsReadToTheEnd() {
+        int backgrounds = 0, layered = 0;
+        for (const QString& name : data.entryList({"ST*.DBS"}, QDir::Files)) {
+            const Bytes file = Archive::readFile(data.filePath(name).toStdString());
+            std::size_t offset = 0;
+            while (const auto archive = Archive::parse(file, offset)) offset = archive->end;
+            QCOMPARE(offset, file.size());
 
-        for (const QString& path : stages) {
-            StageDBSUnpacker(path.toStdString()).unpack();
-            const QDir output(path + "_jpgs");
-            QVERIFY2(!output.entryList(QDir::Files).isEmpty(), qPrintable(path));
-            for (const QString& name : output.entryList(QDir::Files)) {
-                QVERIFY2(Fixtures::read(output.filePath(name)).contains(QByteArray::fromHex("ffd9")),
-                         qPrintable(path + ": " + name + " has no end marker"));
+            for (const auto& background : StageDBSUnpacker::read(file)) {
+                ++backgrounds;
+                layered += !background.overlay.isNull();
+                const Bytes& jpeg = background.jpeg;
+                QVERIFY2(jpeg.size() > 4 && jpeg[0] == 0xff && jpeg[1] == 0xd8, qPrintable(name));
+                QVERIFY2(jpeg[jpeg.size() - 2] == 0xff && jpeg.back() == 0xd9, qPrintable(name));
             }
         }
+        qInfo() << backgrounds << "backgrounds," << layered << "with scenery in front";
+        QVERIFY(backgrounds > 0 && layered > 0);
     }
 
     /// The whole game goes through the reader: no texture may be left behind.

@@ -50,4 +50,6 @@ public:
     static Bytes readFile(const std::string& path);
 
     std::vector<Entry> entries;
+    /// Offset of what follows the archive in the file.
+    std::size_t end = 0;
 };

@@ -7,7 +7,7 @@ Utility for extracting data from Dino Crisis 2
 | FILE | EXTRACTED |
 | --- | --- |
 | Any archive (372 `*.DAT`, 28 `*.TEX`) | textures and screens as PNG, music as MP3, sounds as WAV |
-| ST\*.DBS | backgrounds as JPG |
+| ST\*.DBS | backgrounds as JPG, scenery in front of the characters and its distance as PNG |
 | \*.PXL, ITEM.DAT, FILE.DAT | images as PNG |
 | DOOR\*.DAT, E\*.DAT, RESULT.DAT, WEP_\*.DAT | partial 3D models |
 
@@ -34,6 +34,19 @@ The payloads follow in the same order, each one aligned on 0x800 bytes.
 | 4 | MP3 music |
 | 5 | LZSS packed data: models, stages, 320x240 screens |
 | 6 | LZSS packed texture |
+
+## BACKGROUNDS
+
+A `ST*.DBS` file is a list of archives, one per camera, with:
+
+1. the pieces of scenery to draw over the characters: a count, then for each
+   one its column and row (1 byte each) and its distance (2 bytes);
+2. the background, as JPEG;
+3. a palette, unused by the PC version;
+4. the pieces, LZSS packed: 18x18 pixels in 16-bit colours, that is 16x16 and
+   a border. The highest bit of a pixel is set when it is opaque.
+
+The last two are missing when nothing stands in front of the characters.
 
 ## TESTS
 

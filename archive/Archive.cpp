@@ -46,6 +46,7 @@ std::optional<Archive> Archive::parse(const Bytes& file, std::size_t offset) {
         archive.entries.push_back(std::move(entry));
         payload += (size + SECTOR - 1) / SECTOR * SECTOR;
     }
+    archive.end = payload;
     return archive;
 }
 

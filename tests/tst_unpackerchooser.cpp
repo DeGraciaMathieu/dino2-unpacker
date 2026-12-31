@@ -9,7 +9,7 @@ class UnpackerChooserTest : public QObject {
     Q_OBJECT
 
     // The directory name must not influence the choice.
-    QTemporaryDir dir{QDir::tempPath() + "/DOOR_WP_XXXXXX"};
+    QTemporaryDir dir{QDir::tempPath() + "/ST_DBS_XXXXXX"};
 
 private slots:
     void recognisesArchivesByTheirContent() {
@@ -27,12 +27,8 @@ private slots:
         const QList<QPair<QString, QString>> rows = {
             {"ITEM.DAT", "ItemUnpacker"},
             {"FILE.DAT", "FileUnpacker"},
-            {"DOOR00.DAT", "DoorUnpacker"},
             {"M_SEL0.PXL", "PXLUnpacker"},
             {"ST101.DBS", "StageDBSUnpacker"},
-            {"WEP_P00.DAT", "WEPUnpacker"},
-            {"RESULT.DAT", "ModelUnpacker"},
-            {"E10.DAT", "ModelUnpacker"},
             {"CORE00.DAT", "DechunkerUnpacker"},
             {"ENDING.DAT", "DechunkerUnpacker"},
             {"M_RESULT.DAT", "DechunkerUnpacker"},

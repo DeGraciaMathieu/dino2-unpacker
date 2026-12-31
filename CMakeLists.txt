@@ -6,6 +6,8 @@ file(GLOB dino2-unpacker_SRC
     "*.cpp"
     "archive/*.h"
     "archive/*.cpp"
+    "model/*.h"
+    "model/*.cpp"
     "converter/*.h"
     "converter/*.cpp"
     "unpacker/*.h"

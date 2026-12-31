@@ -1,8 +1,10 @@
 #include "ArchiveUnpacker.h"
 
 #include <algorithm>
+#include <filesystem>
 
 #include "../archive/VideoMemory.h"
+#include "../model/GltfWriter.h"
 
 namespace {
 
@@ -27,6 +29,47 @@ const Archive::Entry& greyscale() {
         return entry;
     }();
     return palette;
+}
+
+struct Skin {
+    std::string name; ///< empty when the texture is in the same file as the model
+    VideoMemory memory;
+};
+
+/// Creatures, weapons and characters have their textures in other files.
+std::vector<std::string> textureFiles(const std::string& name) {
+    std::vector<std::string> files;
+    if (name.size() == 7 && name[0] == 'E') {
+        // The same creature exists in several colours.
+        for (char variant : {'0', '1', '2', '3'}) files.push_back({'E', name[1], variant, '.', 'T', 'E', 'X'});
+    } else if (name.size() == 12 && name.rfind("WEP_P", 0) == 0) {
+        files.push_back(std::string("WP") + name[5] + name[7] + "A.DAT");
+    } else if (name.size() == 12 && name.rfind("KOF_P", 0) == 0) {
+        for (const char* extension : {".TEX", ".DAT"}) {
+            files.push_back(std::string("E") + name[5] + name[6] + extension);
+            files.push_back(std::string("E") + name[5] + "0" + extension);
+        }
+    } else if (name == "M_TITLE.DAT") {
+        files.push_back("M_P02.TEX");
+    }
+    return files;
+}
+
+std::vector<Skin> findSkins(const std::string& filename, const Archive& archive) {
+    const std::filesystem::path path(filename);
+    const std::string name = path.filename().string();
+    std::vector<Skin> skins(1);
+    skins[0].memory.upload(archive);
+    std::vector<std::string> files = textureFiles(name);
+    for (const char* shared : {"CORE.DAT", "WP00A.DAT", "WP10A.DAT"}) files.push_back(shared);
+    for (const std::string& file : files) {
+        const auto textures = Archive::parse(Archive::readFile((path.parent_path() / file).string()));
+        if (!textures) continue;
+        Skin skin{std::filesystem::path(file).stem().string(), {}};
+        skin.memory.upload(*textures);
+        skins.push_back(std::move(skin));
+    }
+    return skins;
 }
 
 } // namespace
@@ -74,7 +117,74 @@ int ArchiveUnpacker::unpack() {
         }
     }
     flush();
-    return saved ? 0 : 1;
+    return saveModels(*archive) && saved ? 0 : 1;
+}
+
+bool ArchiveUnpacker::saveModels(const Archive& archive) {
+    const std::string name = std::filesystem::path(filename).filename().string();
+    const bool isCreature = name.size() == 7 && name[0] == 'E';
+    std::vector<Skin> skins;
+    bool saved = true;
+    int count = 0;
+    for (const Archive::Entry& entry : archive.entries) {
+        if (entry.type != Archive::PackedData) continue;
+        for (const Model& model : Model::findAll(entry.data, entry.address)) {
+            if (skins.empty()) skins = findSkins(filename, archive);
+            const std::string base = filename + ".model." + std::to_string(count++);
+            const auto write = [&](const QImage& texture, const std::string& path) {
+                saved &= GltfWriter::write(model, texture, path);
+                std::cout << "[INFO] Saved " << path << " (" << model.triangles.size() << " triangles, "
+                          << model.bones.size() << " bones, " << model.animations.size() << " animations)\n";
+            };
+
+            bool textured = false;
+            for (const Skin& skin : skins) {
+                if (!skin.memory.contains(model.texturePage, model.palette)) continue;
+                // Only creatures have variants: elsewhere the first match is the right one.
+                if (textured && (!isCreature || skin.name[0] != 'E')) break;
+                write(skin.memory.page(model.texturePage, model.palette),
+                      base + (isCreature && !skin.name.empty() ? "." + skin.name : "") + ".glb");
+                textured = true;
+            }
+            if (!textured) write(QImage(), base + ".glb");
+            saved &= saveVictims(model, base);
+        }
+    }
+    return saved;
+}
+
+bool ArchiveUnpacker::saveVictims(const Model& creature, const std::string& base) {
+    // Attacks have a second half, played by Regina, or by a diver under water.
+    static const struct {
+        std::size_t bones;
+        const char *model, *texture, *name;
+    } characters[] = {{15, "WEP_P000.DAT", "WP00A.DAT", "regina"}, {14, "WEP_P20A.DAT", "WEP_P20A.DAT", "diver"}};
+
+    const std::filesystem::path directory = std::filesystem::path(filename).parent_path();
+    bool saved = true;
+    for (const auto& character : characters) {
+        std::vector<Model::Animation> animations;
+        for (const Model::Animation& animation : creature.victimAnimations) {
+            if (animation[0].rotations.size() == character.bones) animations.push_back(animation);
+        }
+        if (animations.empty()) continue;
+        const auto archive = Archive::parse(Archive::readFile((directory / character.model).string()));
+        const auto textures = Archive::parse(Archive::readFile((directory / character.texture).string()));
+        if (!archive || !textures) continue;
+        VideoMemory memory;
+        memory.upload(*archive);
+        memory.upload(*textures);
+        for (const Archive::Entry& entry : archive->entries) {
+            for (Model& model : Model::findAll(entry.data, entry.address)) {
+                if (model.bones.size() != character.bones) continue;
+                model.animations = animations;
+                const std::string path = base + ".victim." + character.name + ".glb";
+                saved &= GltfWriter::write(model, memory.page(model.texturePage, model.palette), path);
+                std::cout << "[INFO] Saved " << path << " (" << animations.size() << " animations)\n";
+            }
+        }
+    }
+    return saved;
 }
 
 std::string ArchiveUnpacker::getName() {

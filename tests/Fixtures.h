@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QByteArray>
-#include <QImage>
 #include <QFile>
 #include <QList>
 #include <QString>
@@ -95,6 +94,12 @@ inline QByteArray numberedTiles(int count = 16) {
     return tiles;
 }
 
+inline QByteArray bone(int x, int y, int z, int parent) {
+    QByteArray data;
+    for (int value : {x, y, z, parent}) appendU16(data, static_cast<quint16>(value));
+    return data + QByteArray(12, '\0');
+}
+
 constexpr quint32 MESH_ADDRESS = 0x80100000;
 
 /// Mesh with four vertices, one triangle (0 1 2) and one quad (0 1 2 3).
@@ -112,7 +117,10 @@ inline QByteArray mesh() {
     appendU32(data, quads);
     appendU16(data, 1);
     appendU16(data, 1);
-    data.append(QByteArray(0x30 - data.size(), '\0'));
+    appendU32(data, 1); // a single bone, without parent
+    appendU16(data, 0x9e);
+    appendU16(data, 0x7fc0);
+    data.append(bone(0, 0, 0, 0xff));
 
     const int positions[records][3] = {{0, 0, 0}, {1000, 0, 0}, {0, -500, 0}, {1000, -500, 250}, {0, 0, 0}};
     for (const auto& p : positions) {
@@ -134,15 +142,6 @@ inline QByteArray mesh() {
 
 inline quint32 size(int width, int height) {
     return static_cast<quint32>(width | (height << 16));
-}
-
-/// Lines of an OBJ file that start with the given keyword.
-inline QList<QByteArray> objLines(const QByteArray& obj, const QByteArray& keyword) {
-    QList<QByteArray> lines;
-    for (const QByteArray& line : obj.split('\n')) {
-        if (line.startsWith(keyword + ' ')) lines.append(line.trimmed());
-    }
-    return lines;
 }
 
 } // namespace Fixtures

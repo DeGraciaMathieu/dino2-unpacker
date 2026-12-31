@@ -6,10 +6,9 @@ Utility for extracting data from Dino Crisis 2
 
 | FILE | EXTRACTED |
 | --- | --- |
-| Any archive (372 `*.DAT`, 28 `*.TEX`) | textures and screens as PNG, music as MP3, sounds as WAV |
+| Any archive (372 `*.DAT`, 28 `*.TEX`) | textures and screens as PNG, music as MP3, sounds as WAV, animated models as GLB |
 | ST\*.DBS | backgrounds as JPG, scenery in front of the characters and its distance as PNG |
 | \*.PXL, ITEM.DAT, FILE.DAT | images as PNG |
-| DOOR\*.DAT, E\*.DAT, RESULT.DAT, WEP_\*.DAT | partial 3D models |
 
 ## ARCHIVE FORMAT
 
@@ -34,6 +33,43 @@ The payloads follow in the same order, each one aligned on 0x800 bytes.
 | 4 | MP3 music |
 | 5 | LZSS packed data: models, stages, 320x240 screens |
 | 6 | LZSS packed texture |
+
+## MODELS
+
+Models are found anywhere in the packed data, and saved as `.glb` files that
+Blender and most 3D tools open, with their texture, skeleton and animations.
+
+Creatures and weapons keep their textures in other files (`E00.TEX`,
+`WP00A.DAT`...): leave these files next to the one you extract. Creatures with
+several colours give one model for each.
+
+| OFFSET | SIZE | MEANING |
+| --- | --- | --- |
+| 0x00 | 4 x 4 | addresses of the vertices, normals, triangles and quads |
+| 0x10 | 2 + 2 | number of triangles and quads |
+| 0x14 | 4 | number of bones |
+| 0x18 | 2 + 2 | texture page and palette, in PlayStation format |
+| 0x1c | 20 per bone | position from the parent (3 x 2 bytes), parent (1 byte, 0xff for none) |
+
+A vertex has its position, relative to its bone, and the number of this bone.
+The texture coordinates of triangles are shifted by one corner.
+
+When the model is animated, the mesh is followed by the addresses of the
+animations. Each one has a 16-byte header that starts with the number of
+poses, then the poses:
+
+| OFFSET | SIZE | MEANING |
+| --- | --- | --- |
+| 0x04 | 2 + 2 | date and duration |
+| 0x08 | 3 x 2 | position of the root |
+| 0x10 | 3 x 2 per bone | rotation around z, y and x, 4096 being a full turn |
+
+A pose takes 16 + 6 x bones bytes, aligned on 4. The game combines the axes in
+the order Y, X, Z.
+
+Creatures also have animations for skeletons of 15 or 14 bones: those of the
+character they catch, on land or under water. They are saved on Regina's
+model as `.victim.*.glb`, and match the attack that has the same duration.
 
 ## BACKGROUNDS
 

@@ -10,7 +10,6 @@ foreach(test_name
     tst_archive
     tst_images
     tst_stagedbs
-    tst_door
     tst_models
     tst_gamefiles
 )

@@ -34,6 +34,7 @@ figcaption { color: var(--dim); font-size: 13px; }
 .wide label { max-width: 420px; }
 #unseen h2 { margin: 32px 0 4px; font-size: 20px; } #unseen section > p, #unseenStatus { margin: 0 0 16px; color: var(--dim); max-width: 640px; }
 #unseen figure { margin: 0; } #unseen img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; }
+#unseen canvas { display: block; width: 100%; border-radius: 4px; } .letters { image-rendering: pixelated; }
 .photos, .voices, .texts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 blockquote { margin: 0 0 4px; padding-left: 12px; border-left: 2px solid var(--line); white-space: pre-line; }
 @media (max-width: 900px) { .tab { grid-template-columns: 1fr; padding: 12px; } }

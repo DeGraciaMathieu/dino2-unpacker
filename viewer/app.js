@@ -592,6 +592,95 @@ const ENTRANCES = ['ST000', 'ST905', 'ST906'];
 // And it shows these cameras when the Giganotosaurus attacks.
 const PROGRAM_CAMERAS = { ST402: [39, 40] };
 
+/*
+ * Animations that no code of the PC version asks for: file, offset, creature,
+ * and the file of the model to move when it is another one.
+ */
+const REGINA = 'WEP_P000.DAT', DIVER = 'WEP_P20A.DAT';
+const UNUSED_ANIMATIONS = [
+  ['E00.DAT', 0x11724, 'Vélociraptor'], ['E00.DAT', 0x11cf4, 'Vélociraptor'], ['E00.DAT', 0x17384, 'Vélociraptor'],
+  ['E60.DAT', 0xdf7c, 'Allosaure'], ['E60.DAT', 0x10ac8, 'Allosaure'], ['E70.DAT', 0x502c, 'Tricératops'],
+  ['E90.DAT', 0x254c, 'Oviraptor'], ['E90.DAT', 0x4dfc, 'Oviraptor'],
+  ['E32.DAT', 0x8bcc, 'Cou de plésiosaure'], ['E32.DAT', 0x9eb0, 'Cou de plésiosaure'], ['E32.DAT', 0x122b0, 'Ptéranodon'],
+  ['E31.DAT', 0x12f7c, 'Victime, fichier E31', REGINA], ['E31.DAT', 0x15428, 'Victime, fichier E31', REGINA],
+  ['E40.DAT', 0x16bac, 'Victime du Giganotosaure', REGINA], ['E90.DAT', 0x19c78, 'Victime de l’oviraptor', REGINA],
+  ['E80.DAT', 0x1ad08, 'Victime du mosasaure', DIVER],
+];
+
+/** Every preview is drawn by the same hidden canvas, as browsers limit the number of WebGL ones. */
+const previews = {
+  items: [],
+
+  async start() {
+    const hidden = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }), found = new Map();
+    this.renderer = new Renderer(hidden);
+    for (const [file, offset, name, body = file] of UNUSED_ANIMATIONS) {
+      if (!files.has(file) || !files.has(body)) continue;
+      if (!found.has(file)) found.set(file, (await archiveOf(file)).entries.filter(({ type }) => type === 5).flatMap(({ data }) => Dino2.findAnimations(data)));
+      const animation = found.get(file).find(candidate => candidate.offset === offset);
+      const model = animation && (await modelsOf(body)).find(({ bones }) => bones.length === animation.bones);
+      if (!model) continue;
+      const [skin] = await skinsOf(body, model), canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
+      const item = { animation, model, canvas, texture: this.renderer.texture(skin?.image ?? GREY), date: 0, visible: false };
+      this.frame(item);
+      this.items.push({ ...item, figure: figure(canvas, `${name}, ${(animation.duration / TICKS).toFixed(1).replace('.', ',')} s`) });
+    }
+    const observer = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
+      this.items.find(({ canvas }) => canvas === target).visible = isIntersecting;
+    }));
+    this.items.forEach(({ canvas }) => observer.observe(canvas));
+    let last = performance.now();
+    const loop = now => {
+      const ticks = Math.min(6, (now - last) * TICKS / 1000);
+      last = now;
+      for (const item of this.items) if (item.visible) this.draw(item, ticks);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    return this.items.map(({ figure }) => figure);
+  },
+
+  /** Finds a frame that holds the whole animation. */
+  frame(item) {
+    const { animation, model } = item, used = [...new Set(model.triangles.flat().map(([index]) => index))];
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i <= 8; i++) {
+      const { points } = poseModel(model, poseAt(animation, animation.duration * i / 8.01));
+      for (const index of used) points[index].forEach((v, axis) => { low[axis] = Math.min(low[axis], v); high[axis] = Math.max(high[axis], v); });
+    }
+    item.center = low.map((v, axis) => (v + high[axis]) / 2);
+    item.size = Math.hypot(...low.map((v, axis) => high[axis] - v));
+  },
+
+  draw(item, ticks) {
+    const { animation, model, center: target, size, canvas } = item, scale = 4000 / size;
+    item.date = (item.date + ticks) % animation.duration;
+    const { points, lights } = poseModel(model, poseAt(animation, item.date));
+    this.renderer.clear(.1, .125, .094);
+    this.renderer.setCamera({ position: [4400, -900, 2700], target: [0, 0, 0], focal: 300 });
+    this.renderer.drawModel(model, item.texture, { points: points.map(point => point.map((v, axis) => (v - target[axis]) * scale)), lights });
+    canvas.getContext('2d').drawImage(this.renderer.canvas, 0, 0);
+  },
+};
+
+/** The credit of the navigation screen, with the small letters of the game. */
+async function hiddenCredit() {
+  const archive = await archiveOf('CORE.DAT');
+  if (!archive) return [];
+  const letters = canvasOf(new Dino2.VideoMemory().upload(archive).page(8, 0x7dce));
+  const lines = ['navigation system', '', '', '  programed by', '    gian', '     and', '  capcom all staff', '  thanks'];
+  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80, className: 'letters' }), context = canvas.getContext('2d');
+  context.fillRect(0, 0, 160, 80);
+  lines.forEach((line, y) => [...line].forEach((letter, x) => {
+    if (letter === ' ') return;
+    const index = letter.charCodeAt(0) - 97;
+    context.drawImage(letters, index % 13 * 8, 128 + (index / 13 | 0) * 8, 8, 8, 8 + x * 8, 8 + y * 8, 8, 8);
+  }));
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', lines.join(' ').replace(/ +/g, ' '));
+  return [figure(canvas, 'Reconstitué avec la police du jeu, agrandi')];
+}
+
 async function startUnseen() {
   const names = [...files.keys()].filter(name => /^ST\w{3}\.DAT$/.test(name) && files.has(name.replace('.DAT', '.DBS'))).map(name => name.slice(0, 5)).sort();
   const stages = new Map(), reached = new Set(ENTRANCES), spoken = new Set();
@@ -635,10 +724,14 @@ async function startUnseen() {
     list.append(...items);
     return [section];
   };
+  $('unseenStatus').textContent = 'Recherche des animations';
+  const animations = await previews.start(), credit = await hiddenCredit();
   $('unseenStatus').textContent = `${stages.size} lieux analysés.`;
   $('unseenList').replaceChildren(
     ...part('Les salles sans porte', 'Aucune porte du jeu ne mène à ces lieux. Vous pouvez y entrer depuis l’onglet Explorer.', rooms, 'photos'),
     ...part(`${views.length} décors jamais montrés`, 'Ces images appartiennent à des lieux du jeu, mais ni les déplacements ni les scripts ne choisissent leur caméra.', views, 'photos'),
+    ...part(`${animations.length} animations jamais lancées`, 'Aucun appel trouvé dans le programme de la version PC. Les animations de victimes sont montrées sur Regina.', animations, 'photos'),
+    ...part('Le crédit que personne ne remarque', 'Le jeu l’affiche sur l’écran de navigation du bateau, en gris foncé, avec des lettres de 4 pixels.', credit, 'photos'),
     ...part(`${players.length} répliques jamais dites`, 'Elles ont été enregistrées, et aucun script ne les joue.', players, 'voices'),
     ...part(`${texts.length} textes jamais affichés`, 'Ils sont dans les fichiers du jeu, sans rien pour les faire apparaître.', texts, 'texts'));
 }

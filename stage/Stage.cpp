@@ -65,10 +65,11 @@ public:
         for (std::size_t i = 0; i < count; ++i) {
             const std::size_t wall = offset + readU32(block, offset + 8 + i * 4);
             if (!has(wall, 4)) return false;
-            // The number of sides is followed by one attribute per point, then the points.
+            // The number of sides is followed by the levels, one attribute per side, then the points.
             const std::size_t size = block[wall + 1] + 1u;
             if (!has(wall + 4, size * 8)) return false;
-            Stage::Wall result{block[wall], {}};
+            Stage::Wall result{block[wall], readU16(block, wall + 4), {}, {}};
+            for (std::size_t j = 1; j < size; ++j) result.solid.push_back(block[wall + 4 + j * 4] & 1);
             for (std::size_t j = 0; j < size; ++j) result.points.push_back(point(wall + 4 + size * 4 + j * 4));
             stage.walls.push_back(std::move(result));
         }
@@ -116,7 +117,10 @@ QByteArray Stage::toJson() const {
             {"position", array(camera.position)}, {"target", array(camera.target)}, {"focal", camera.focal}});
     }
     for (const Wall& wall : walls) {
-        wallList.append(QJsonObject{{"flags", wall.flags}, {"points", points(wall.points)}});
+        QJsonArray solid;
+        for (bool side : wall.solid) solid.append(side);
+        wallList.append(QJsonObject{
+            {"flags", wall.flags}, {"levels", wall.levels}, {"solid", solid}, {"points", points(wall.points)}});
     }
     for (const Zone& zone : zones) {
         zoneList.append(QJsonObject{{"camera", zone.camera}, {"level", zone.level}, {"enter", points(zone.enter)},

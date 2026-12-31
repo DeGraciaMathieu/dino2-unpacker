@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dino Crisis 2, la visionneuse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Dino Crisis 2 <span>la visionneuse</span></h1>
+  <nav id="tabs" hidden>
+    <button data-tab="explore" class="active">Explorer</button>
+    <button data-tab="models">Modèles</button>
+    <button data-tab="pictures">Images</button>
+    <button data-tab="sounds">Sons</button>
+  </nav>
+</header>
+
+<section id="welcome">
+  <p class="lead">Promenez-vous dans les décors du jeu, avec ses caméras, ses personnages et ses animations.</p>
+  <label class="button">Choisir le dossier du jeu<input id="folder" type="file" webkitdirectory multiple></label>
+  <p>Il faut la version PC. Choisissez son dossier <code>Data</code>, ou le dossier entier du jeu pour avoir aussi les voix.</p>
+  <p>Tout reste sur votre ordinateur : rien n'est envoyé, et cette page ne contient aucune donnée du jeu.</p>
+  <p id="status" role="status"></p>
+</section>
+
+<main id="explore" class="tab" hidden>
+  <div class="stage">
+    <canvas id="scene" width="960" height="720" tabindex="0" aria-label="Scène du jeu"></canvas>
+    <p id="hint">Flèches pour marcher, Maj pour marcher lentement</p>
+  </div>
+  <aside>
+    <label>Lieu<select id="stage"></select></label>
+    <label>Personnage<select id="character"></select></label>
+    <div class="row"><button id="previous">Caméra précédente</button><button id="next">Caméra suivante</button></div>
+    <p id="where"></p>
+    <canvas id="map" width="300" height="300" aria-label="Plan du lieu"></canvas>
+    <label class="check"><input type="checkbox" id="layers" checked>Décor devant les personnages</label>
+    <label class="check"><input type="checkbox" id="raptor">Lâcher un raptor</label>
+    <label class="check"><input type="checkbox" id="walls" checked>Murs</label>
+    <label class="check"><input type="checkbox" id="lines">Afficher les murs dans la scène</label>
+    <label class="check"><input type="checkbox" id="direct">Avancer dans le sens de l'écran</label>
+  </aside>
+</main>
+
+<main id="models" class="tab" hidden>
+  <div class="stage"><canvas id="model" width="960" height="720" aria-label="Modèle en 3D"></canvas><p>Glisser pour tourner, molette pour zoomer</p></div>
+  <aside>
+    <input id="search" type="search" placeholder="Filtrer, par exemple E10 ou DOOR" aria-label="Filtrer les modèles">
+    <select id="modelList" size="14" aria-label="Modèles"></select>
+    <label>Texture<select id="skin"></select></label>
+    <label>Animation<select id="animation"></select></label>
+    <p id="modelInfo"></p>
+  </aside>
+</main>
+
+<main id="pictures" class="tab wide" hidden>
+  <label>Fichier<select id="pictureFile"></select></label>
+  <div id="gallery"></div>
+</main>
+
+<main id="sounds" class="tab wide" hidden>
+  <label>Fichier<select id="soundFile"></select></label>
+  <div id="players"></div>
+</main>
+
+<script src="formats.js"></script>
+<script src="renderer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

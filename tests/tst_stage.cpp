@@ -21,7 +21,7 @@ class StageTest : public QObject {
     /// One camera, a triangular wall and one zone.
     static Bytes block() {
         const QByteArray cameras = shorts({0, 0, 1, 0, 0, 0, 0, 0, -2001, -2406, 6136, 246, 3709, -45, 8090, 0});
-        const QByteArray walls = shorts({1, 0, 0, 0, 12, 0, 0x0341, 0, 0, 0, 0, 0, 0, 0, 0, 0, // header, attributes
+        const QByteArray walls = shorts({1, 0, 0, 0, 12, 0, 0x0341, 0, 0x30, 0, 1, 0, 0, 0, 1, 0, // header, levels, attributes
                                          0, 0, 100, 0, 0, -100, 0, 0});
         const QByteArray zones = shorts({1, 0, 1, 0, 0, 4, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
         QByteArray data;
@@ -48,6 +48,8 @@ private slots:
         QCOMPARE(stage->walls.size(), std::size_t(1));
         QCOMPARE(stage->walls[0].points.size(), std::size_t(4));
         QCOMPARE(stage->walls[0].points[2][1], -100);
+        QCOMPARE(stage->walls[0].levels, 0x30);
+        QCOMPARE(stage->walls[0].solid, std::vector<bool>({true, false, true}));
         QCOMPARE(stage->zones[0].level, 4);
         QCOMPARE(stage->zones[0].leave[3][1], 16);
     }

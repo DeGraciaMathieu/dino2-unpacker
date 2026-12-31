@@ -21,8 +21,12 @@ struct Stage {
         int focal; ///< distance of the screen, for a width of 320
     };
 
+    /// Walls stop who comes from their inner side. Areas, with the flag 0x40,
+    /// cannot be left, and obstacles turn the other way round.
     struct Wall {
         int flags;
+        int levels;                ///< one bit for each level where the wall exists
+        std::vector<bool> solid;   ///< one per side
         std::vector<Point> points; ///< closed line: the last point is the first one
     };
 

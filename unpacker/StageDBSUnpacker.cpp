@@ -60,6 +60,9 @@ std::vector<StageDBSUnpacker::Background> StageDBSUnpacker::read(const Bytes& fi
                 if (Lzss::decompress(entries[3].data, pixels)) {
                     drawPieces(entries[0].data, pixels, background);
                 }
+            } else if (entries.size() == 4 && entries[3].type == Archive::PackedOverlay) {
+                background.sprites =
+                    VideoMemory::linear(entries[3].data, entries[3].width * 2, entries[3].height, entries[2].data);
             }
             backgrounds.push_back(std::move(background));
         }
@@ -89,6 +92,9 @@ int StageDBSUnpacker::unpack() {
         if (!background.overlay.isNull()) {
             saved &= background.overlay.save(QString::fromStdString(name.str() + ".overlay.png"));
             saved &= background.depth.save(QString::fromStdString(name.str() + ".depth.png"));
+        }
+        if (!background.sprites.isNull()) {
+            saved &= background.sprites.save(QString::fromStdString(name.str() + ".sprites.png"));
         }
         std::cout << "[INFO] Saved " << name.str() << ".jpg\n";
     }

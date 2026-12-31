@@ -8,7 +8,7 @@ Utility for extracting data from Dino Crisis 2
 | --- | --- |
 | Any archive (372 `*.DAT`, 28 `*.TEX`) | textures and screens as PNG, music as MP3, sounds as WAV, animated models as GLB |
 | ST\*.DBS | backgrounds as JPG, scenery in front of the characters and its distance as PNG |
-| \*.PXL, ITEM.DAT, FILE.DAT | images as PNG |
+| \*.PXL, ITEM.DAT, FILE.DAT, MAP.DAT | images as PNG |
 
 ## ARCHIVE FORMAT
 
@@ -33,6 +33,8 @@ The payloads follow in the same order, each one aligned on 0x800 bytes.
 | 4 | MP3 music |
 | 5 | LZSS packed data: models, stages, 320x240 screens |
 | 6 | LZSS packed texture |
+| 7 | letters, 28x28 pixels in 16 levels, in ASCII order (in `CORE.DAT`) |
+| 8 | LZSS packed picture, row by row (in `*.DBS`) |
 
 ## MODELS
 
@@ -84,6 +86,9 @@ A `ST*.DBS` file is a list of archives, one per camera, with:
    a border. The highest bit of a pixel is set when it is opaque.
 
 The last two are missing when nothing stands in front of the characters.
+
+In 29 backgrounds, mostly those of the ship, the last file is a picture of type
+8 instead: it is saved as `.sprites.png`.
 
 The distances of the pieces are in units of about 12 game units.
 

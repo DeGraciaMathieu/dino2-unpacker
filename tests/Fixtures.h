@@ -58,7 +58,7 @@ struct Entry {
     quint32 type;
     QByteArray payload;
     quint32 address = 0;
-    quint32 reserved = 0;
+    quint32 size = 0; ///< of a picture: width, then height
 };
 
 /// "dummy header" archive: a directory sector, then sector-aligned payloads.
@@ -69,7 +69,7 @@ inline QByteArray archive(const QList<Entry>& entries) {
         appendU32(directory, entry.type);
         appendU32(directory, static_cast<quint32>(entry.payload.size()));
         appendU32(directory, entry.address);
-        appendU32(directory, entry.reserved);
+        appendU32(directory, entry.size);
         directory.append(QByteArray(16, '\0'));
         payloads.append(padToSector(entry.payload));
     }

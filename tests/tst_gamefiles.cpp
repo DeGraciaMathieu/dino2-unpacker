@@ -22,7 +22,7 @@ private slots:
     }
 
     void everyStageIsReadToTheEnd() {
-        int backgrounds = 0, layered = 0;
+        int backgrounds = 0, layered = 0, sprites = 0;
         for (const QString& name : data.entryList({"ST*.DBS"}, QDir::Files)) {
             const Bytes file = Archive::readFile(data.filePath(name).toStdString());
             std::size_t offset = 0;
@@ -32,11 +32,14 @@ private slots:
             for (const auto& background : StageDBSUnpacker::read(file)) {
                 ++backgrounds;
                 layered += !background.overlay.isNull();
+                sprites += !background.sprites.isNull();
                 const Bytes& jpeg = background.jpeg;
                 QVERIFY2(jpeg.size() > 4 && jpeg[0] == 0xff && jpeg[1] == 0xd8, qPrintable(name));
                 QVERIFY2(jpeg[jpeg.size() - 2] == 0xff && jpeg.back() == 0xd9, qPrintable(name));
             }
         }
+        QVERIFY(sprites > 0);
+        qInfo() << sprites << "with sprites";
         qInfo() << backgrounds << "backgrounds," << layered << "with scenery in front";
         QVERIFY(backgrounds > 0 && layered > 0);
     }

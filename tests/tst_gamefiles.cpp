@@ -3,6 +3,7 @@
 #include "Fixtures.h"
 #include "archive/Archive.h"
 #include "model/Model.h"
+#include "stage/Stage.h"
 #include "unpacker/ArchiveUnpacker.h"
 #include "unpacker/StageDBSUnpacker.h"
 
@@ -63,6 +64,31 @@ private slots:
         qInfo() << archives << "archives," << textures << "textures," << musics << "musics";
         QVERIFY(archives > 0);
         QCOMPARE(extracted, textures);
+    }
+
+    /// Each stage must have as many cameras as backgrounds, and closed walls.
+    void everyStageMatchesItsBackgrounds() {
+        int stages = 0;
+        std::size_t cameras = 0, walls = 0, zones = 0;
+        for (const QString& name : data.entryList({"ST*.DAT"}, QDir::Files)) {
+            const auto archive = Archive::parse(Archive::readFile(data.filePath(name).toStdString()));
+            QVERIFY(archive.has_value());
+            for (const Archive::Entry& entry : archive->entries) {
+                if (entry.type != Archive::PackedData || entry.address != Stage::ADDRESS) continue;
+                const auto stage = Stage::parse(entry.data);
+                QVERIFY2(stage.has_value(), qPrintable(name));
+                const QString pictures = data.filePath(QString(name).replace(".DAT", ".DBS"));
+                QCOMPARE(stage->cameras.size(), StageDBSUnpacker::read(Archive::readFile(pictures.toStdString())).size());
+                for (const auto& wall : stage->walls) QVERIFY2(wall.points.front() == wall.points.back(), qPrintable(name));
+                for (const auto& zone : stage->zones) QVERIFY2(std::size_t(zone.camera) < stage->cameras.size(), qPrintable(name));
+                ++stages;
+                cameras += stage->cameras.size();
+                walls += stage->walls.size();
+                zones += stage->zones.size();
+            }
+        }
+        qInfo() << stages << "stages," << cameras << "cameras," << walls << "walls," << zones << "zones";
+        QVERIFY(stages > 0);
     }
 
     void everyModelIsFound() {

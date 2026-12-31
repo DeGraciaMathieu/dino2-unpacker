@@ -5,6 +5,7 @@
 
 #include "../archive/VideoMemory.h"
 #include "../model/GltfWriter.h"
+#include "../stage/Stage.h"
 
 namespace {
 
@@ -85,6 +86,7 @@ int ArchiveUnpacker::unpack() {
 
     bool saved = true;
     int textures = 0, screens = 0, musics = 0;
+    const bool isStage = std::filesystem::path(filename).filename().string().rfind("ST", 0) == 0;
 
     // Textures usually alternate with their palette, but some files store
     // several textures in a row, then their palettes in the same order.
@@ -108,6 +110,18 @@ int ArchiveUnpacker::unpack() {
             palettes.push_back(&entry);
         } else if (entry.isScreen()) {
             saved &= save(VideoMemory::screen(entry.data), filename + ".screen." + std::to_string(screens++) + ".png");
+        } else if (isStage && entry.type == Archive::PackedData && entry.address == Stage::ADDRESS) {
+            const auto stage = Stage::parse(entry.data);
+            if (!stage) {
+                std::cout << "[WARNING] Unknown stage layout in " << filename << '\n';
+                continue;
+            }
+            const std::string path = filename + ".stage.json";
+            const QByteArray json = stage->toJson();
+            std::ofstream file(path, std::ios::binary);
+            file.write(json.constData(), json.size());
+            saved &= static_cast<bool>(file);
+            std::cout << "[INFO] Saved " << path << '\n';
         } else if (entry.type == Archive::Music) {
             const std::string path = filename + ".music." + std::to_string(musics++) + ".mp3";
             std::ofstream file(path, std::ios::binary);

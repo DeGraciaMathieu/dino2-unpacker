@@ -9,6 +9,7 @@ foreach(test_name
     tst_wavefiles
     tst_archive
     tst_images
+    tst_stage
     tst_stagedbs
     tst_models
     tst_gamefiles

@@ -4,7 +4,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); }
 h1 { margin: 0; font-size: 20px; } h1 span { color: var(--dim); font-weight: 400; }
-nav { display: flex; gap: 4px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
 button, .button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
 button:hover, .button:hover { border-color: var(--accent); }
 nav button.active { background: var(--accent); border-color: var(--accent); color: #10140f; }
@@ -32,4 +32,8 @@ select, input[type=search] { width: 100%; padding: 8px; border: 1px solid var(--
 figcaption { color: var(--dim); font-size: 13px; }
 #players { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 16px; } audio { width: 100%; }
 .wide label { max-width: 420px; }
+#unseen h2 { margin: 32px 0 4px; font-size: 20px; } #unseen section > p, #unseenStatus { margin: 0 0 16px; color: var(--dim); max-width: 640px; }
+#unseen figure { margin: 0; } #unseen img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; }
+.photos, .voices, .texts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+blockquote { margin: 0 0 4px; padding-left: 12px; border-left: 2px solid var(--line); white-space: pre-line; }
 @media (max-width: 900px) { .tab { grid-template-columns: 1fr; padding: 12px; } }

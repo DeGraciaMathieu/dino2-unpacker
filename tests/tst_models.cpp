@@ -17,15 +17,17 @@ class ModelsTest : public QObject {
 
     static Bytes bytes(const QByteArray& data) { return Bytes(data.begin(), data.end()); }
 
-    /// Walks 130 units per pose, and turns the last bone around x.
+    /// Walks 130 units per pose, and gives other angles to each bone.
     static QByteArray animation(int bones, int poses) {
         QByteArray data;
         appendU32(data, poses);
-        data += QByteArray(12, '\0');
+        data.append(16, '\0');
         for (int pose = 0; pose < poses; ++pose) {
             QByteArray current;
-            for (int value : {0, 0, 30 * pose, 30, 0, -900, pose, 0}) appendU16(current, static_cast<quint16>(value));
-            for (int i = 0; i < bones * 3; ++i) appendU16(current, i == bones * 3 - 1 ? 1024 * pose : i == 1 ? 130 * pose : 0);
+            for (int value : {30 * pose, 30, 0, -900, pose, 0, 0, 130 * pose}) appendU16(current, static_cast<quint16>(value));
+            for (int bone = 0; bone < bones; ++bone) {
+                for (int axis = 1; axis <= 3; ++axis) appendU16(current, static_cast<quint16>(pose * (100 * bone + axis)));
+            }
             while (current.size() % 4) current.append('\0');
             data += current;
         }
@@ -92,10 +94,9 @@ private slots:
         const Model::Pose& pose = model.animations[0].at(1);
         QCOMPARE(int(pose.duration), 30);
         QCOMPARE(int(pose.root[1]), -900);
-        QCOMPARE(int(pose.rotations[1][0]), 1024);
-
         QCOMPARE(pose.advance, 130);
-        QCOMPARE(int(pose.rotations[0][1]), 0);
+        QCOMPARE(pose.rotations[0], (Model::Vector{1, 2, 3}));
+        QCOMPARE(pose.rotations[1], (Model::Vector{101, 102, 103}));
 
         const auto all = Model::findAnimations(bytes(animatedModel()));
         QCOMPARE(all.size(), std::size_t(2));

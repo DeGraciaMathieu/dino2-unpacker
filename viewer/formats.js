@@ -207,30 +207,29 @@ const Dino2 = (() => {
       if (at + count * size > block.length) return false;
       let date = 0;
       for (let i = 0; i < count; i++) {
-        const duration = data.getUint16(at + i * size + 6, true);
-        if (data.getUint16(at + i * size + 4, true) !== (date & 0xffff) || !duration || duration > 600) return false;
+        const duration = data.getUint16(at + i * size + 2, true);
+        if (data.getUint16(at + i * size, true) !== (date & 0xffff) || !duration || duration > 600) return false;
         date += duration;
       }
       return true;
     };
-    for (let at = 0; at + 16 <= block.length;) {
+    for (let at = 0; at + 20 <= block.length;) {
       const count = data.getUint32(at, true);
       let bones = 33;
-      if (count > 2 && count <= 2000) for (bones = 2; bones <= 32 && !matches(at + 16, count, bones);) bones++;
+      if (count > 2 && count <= 2000) for (bones = 2; bones <= 32 && !matches(at + 20, count, bones);) bones++;
       if (bones > 32) { at += 4; continue; }
       const poses = [];
       let date = 0;
       for (let i = 0; i < count; i++) {
-        const pose = at + 16 + i * poseSize(bones), rotations = [];
+        const pose = at + 20 + i * poseSize(bones), rotations = [];
         const s = offset => data.getInt16(pose + offset, true);
-        for (let bone = 0; bone < bones; bone++) rotations.push([s(20 + bone * 6), s(18 + bone * 6), s(16 + bone * 6)]);
-        const advance = rotations[0][1];
-        rotations[0][1] = 0;
-        poses.push({ date, duration: data.getUint16(pose + 6, true), root: [s(8), s(10), s(12)], advance, rotations });
+        for (let bone = 0; bone < bones; bone++) rotations.push([s(16 + bone * 6), s(18 + bone * 6), s(20 + bone * 6)]);
+        const advance = s(14);
+        poses.push({ date, duration: data.getUint16(pose + 2, true), root: [s(4), s(6), s(8)], advance, rotations });
         date += poses[i].duration;
       }
       result.push({ offset: at, bones, poses, duration: date });
-      at += 16 + count * poseSize(bones);
+      at += 20 + count * poseSize(bones);
     }
     return result;
   }

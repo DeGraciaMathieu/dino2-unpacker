@@ -56,18 +56,18 @@ several colours give one model for each.
 A vertex has its position, relative to its bone, and the number of this bone.
 The texture coordinates of triangles are shifted by one corner.
 
-Animations can be anywhere in the packed data. Each one has a 16-byte header that starts with the number of
+Animations can be anywhere in the packed data. Each one has a 20-byte header that starts with the number of
 poses, then the poses:
 
 | OFFSET | SIZE | MEANING |
 | --- | --- | --- |
-| 0x04 | 2 + 2 | date and duration |
-| 0x08 | 3 x 2 | position of the root |
-| 0x10 | 3 x 2 per bone | rotation around z, y and x, 4096 being a full turn |
+| 0x00 | 2 + 2 | date and duration |
+| 0x04 | 3 x 2 | position of the root |
+| 0x0a | 3 x 2 | distance covered, straight ahead for the last one |
+| 0x10 | 3 x 2 per bone | rotation around x, y and z, 4096 being a full turn |
 
 A pose takes 16 + 6 x bones bytes, aligned on 4. The game combines the axes in
-the order Y, X, Z. The root has no angle around y: the distance covered straight
-ahead is stored instead.
+the order Y, X, Z.
 
 Creatures also have animations for skeletons of 15 or 14 bones: those of the
 character they catch, on land or under water, and the `SC*.DAT` files

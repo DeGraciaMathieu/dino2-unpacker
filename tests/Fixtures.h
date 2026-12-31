@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QImage>
 #include <QFile>
 #include <QList>
 #include <QString>
@@ -129,6 +130,10 @@ inline QByteArray mesh() {
     for (int index : {0, 1, 2, 3}) appendU16(data, index);
     for (int uv : {0, 0, 64, 0, 0, 128, 64, 128}) data.append(static_cast<char>(uv));
     return data;
+}
+
+inline quint32 size(int width, int height) {
+    return static_cast<quint32>(width | (height << 16));
 }
 
 /// Lines of an OBJ file that start with the given keyword.

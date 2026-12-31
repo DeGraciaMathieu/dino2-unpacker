@@ -4,6 +4,8 @@ project(dino2-unpacker)
 file(GLOB dino2-unpacker_SRC
     "*.h"
     "*.cpp"
+    "archive/*.h"
+    "archive/*.cpp"
     "converter/*.h"
     "converter/*.cpp"
     "unpacker/*.h"

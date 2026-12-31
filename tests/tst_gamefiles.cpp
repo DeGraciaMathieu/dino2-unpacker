@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include "Fixtures.h"
+#include "archive/Archive.h"
+#include "unpacker/ArchiveUnpacker.h"
 #include "unpacker/DC2ModelExtractor.h"
 #include "unpacker/StageDBSUnpacker.h"
 
@@ -41,6 +43,31 @@ private slots:
                          qPrintable(path + ": " + name + " has no end marker"));
             }
         }
+    }
+
+    /// The whole game goes through the reader: no texture may be left behind.
+    void everyArchiveIsExtracted() {
+        int archives = 0, textures = 0, extracted = 0, musics = 0;
+        for (const QString& name : data.entryList({"*.DAT", "*.TEX"}, QDir::Files)) {
+            const Bytes file = Archive::readFile(data.filePath(name).toStdString());
+            if (!Archive::isArchive(file)) continue;
+            ++archives;
+            const auto archive = Archive::parse(file);
+            QVERIFY2(archive.has_value(), qPrintable(name));
+            for (const Archive::Entry& entry : archive->entries) {
+                textures += entry.isTexture();
+                musics += entry.type == Archive::Music;
+            }
+
+            QTemporaryDir output;
+            const QString path = output.filePath(name);
+            QVERIFY(QFile::copy(data.filePath(name), path));
+            QCOMPARE(ArchiveUnpacker(path.toStdString()).unpack(), 0);
+            extracted += QDir(output.path()).entryList({"*.texture.*.png"}).size();
+        }
+        qInfo() << archives << "archives," << textures << "textures," << musics << "musics";
+        QVERIFY(archives > 0);
+        QCOMPARE(extracted, textures);
     }
 
     void everyEnemyModelIsDecompressed() {

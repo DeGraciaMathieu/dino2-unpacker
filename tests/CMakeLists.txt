@@ -7,6 +7,7 @@ foreach(test_name
     tst_dechunker
     tst_unpackerchooser
     tst_wavefiles
+    tst_archive
     tst_images
     tst_stagedbs
     tst_door

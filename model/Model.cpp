@@ -12,6 +12,8 @@ constexpr std::size_t QUAD = 16;
 constexpr std::size_t ANIMATION_HEADER = 0x10;
 constexpr std::size_t MAX_BONES = 64;
 constexpr std::size_t MAX_POSES = 2000;
+constexpr std::size_t MAX_ANIMATED_BONES = 32;
+constexpr std::uint16_t MAX_DURATION = 600;
 constexpr std::uint8_t ROOT = 0xff;
 
 struct Header {
@@ -82,15 +84,15 @@ std::size_t poseSize(std::size_t bones) {
     return (16 + bones * 6 + 3) / 4 * 4;
 }
 
-/// Each pose has its date and its duration: they only add up when the right
-/// number of bones is assumed.
-bool hasBones(const Bytes& block, std::size_t poses, std::size_t count, std::size_t bones) {
+/// Each pose has its date and its duration: they only add up when the offset
+/// and the number of bones are right.
+bool isAnimation(const Bytes& block, std::size_t poses, std::size_t count, std::size_t bones) {
     const std::size_t size = poseSize(bones);
-    if (count * size > block.size() - poses) return false;
+    if (poses > block.size() || count * size > block.size() - poses) return false;
     std::uint16_t date = 0;
     for (std::size_t i = 0; i < count; ++i) {
         const std::uint16_t duration = readU16(block, poses + i * size + 6);
-        if (readU16(block, poses + i * size + 4) != date || (duration == 0 && count > 1)) return false;
+        if (readU16(block, poses + i * size + 4) != date || duration == 0 || duration > MAX_DURATION) return false;
         date += duration;
     }
     return true;
@@ -100,48 +102,24 @@ Model::Animation readPoses(const Bytes& block, std::size_t poses, std::size_t co
     Model::Animation animation;
     for (std::size_t i = 0; i < count; ++i) {
         const std::size_t pose = poses + i * poseSize(bones);
-        Model::Pose current{readU16(block, pose + 6), readVector(block, pose + 8), {}};
+        Model::Pose current{readU16(block, pose + 6), readVector(block, pose + 8), 0, {}};
         for (std::size_t bone = 0; bone < bones; ++bone) {
             const Model::Vector stored = readVector(block, pose + 16 + bone * 6);
             current.rotations.push_back({stored[2], stored[1], stored[0]});
         }
+        // Where other bones have an angle around y, the root has the distance
+        // covered: it is the opposite of the slide of the foot on the ground.
+        current.advance = current.rotations[0][1];
+        current.rotations[0][1] = 0;
         animation.push_back(std::move(current));
     }
     return animation;
 }
 
-/// A table of addresses follows the mesh of animated models.
-void readAnimations(const Bytes& block, std::uint32_t address, const Header& header, Model& model) {
-    std::size_t firstAnimation = block.size();
-    std::vector<std::size_t> known;
-    for (std::size_t entry = header.end; entry + 4 <= firstAnimation; entry += 4) {
-        const std::uint32_t pointer = readU32(block, entry);
-        if (pointer <= address || pointer - address >= block.size()) break;
-        const std::size_t start = pointer - address;
-        if (start < header.end) break;
-        firstAnimation = std::min(firstAnimation, start);
-        if (std::find(known.begin(), known.end(), start) != known.end()) continue;
-        known.push_back(start);
-
-        const std::size_t poses = start + ANIMATION_HEADER;
-        if (poses > block.size()) continue;
-        const std::size_t count = readU32(block, start);
-        if (count == 0 || count > MAX_POSES) continue;
-        if (hasBones(block, poses, count, header.boneCount)) {
-            model.animations.push_back(readPoses(block, poses, count, header.boneCount));
-            continue;
-        }
-        for (std::size_t bones = 1; bones < header.boneCount; ++bones) {
-            if (!hasBones(block, poses, count, bones)) continue;
-            model.victimAnimations.push_back(readPoses(block, poses, count, bones));
-            break;
-        }
-    }
-}
-
 } // namespace
 
 std::vector<Model> Model::findAll(const Bytes& block, std::uint32_t address) {
+    const std::vector<Animation> animations = findAnimations(block);
     std::vector<Model> models;
     std::size_t offset = 0;
     while (offset + HEADER <= block.size()) {
@@ -159,11 +137,32 @@ std::vector<Model> Model::findAll(const Bytes& block, std::uint32_t address) {
             model.bones.push_back({readVector(block, bone),
                                    parent == ROOT || parent >= i ? Bone::NO_PARENT : static_cast<int>(parent)});
         }
-        // Without a skeleton there is nothing to animate, and what follows
-        // the mesh is something else.
-        if (header.boneCount > 1) readAnimations(block, address, header, model);
+        for (const Animation& animation : animations) {
+            if (animation[0].rotations.size() == header.boneCount) model.animations.push_back(animation);
+        }
         models.push_back(std::move(model));
         offset = header.end;
     }
     return models;
+}
+
+std::vector<Model::Animation> Model::findAnimations(const Bytes& block) {
+    std::vector<Animation> animations;
+    std::size_t offset = 0;
+    while (offset + ANIMATION_HEADER <= block.size()) {
+        const std::size_t count = readU32(block, offset);
+        const std::size_t poses = offset + ANIMATION_HEADER;
+        std::size_t bones = MAX_ANIMATED_BONES + 1;
+        // Two poses are too few to be sure that it is not a coincidence.
+        if (count > 2 && count <= MAX_POSES) {
+            for (bones = 2; bones <= MAX_ANIMATED_BONES && !isAnimation(block, poses, count, bones);) ++bones;
+        }
+        if (bones > MAX_ANIMATED_BONES) {
+            offset += 4;
+            continue;
+        }
+        animations.push_back(readPoses(block, poses, count, bones));
+        offset = poses + count * poseSize(bones);
+    }
+    return animations;
 }

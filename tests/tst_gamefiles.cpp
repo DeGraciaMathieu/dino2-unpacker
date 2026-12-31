@@ -93,22 +93,21 @@ private slots:
 
     void everyModelIsFound() {
         int models = 0, creatures = 0;
-        std::size_t animations = 0, victims = 0;
+        std::size_t animations = 0;
         for (const QString& name : data.entryList({"*.DAT"}, QDir::Files)) {
             const auto archive = Archive::parse(Archive::readFile(data.filePath(name).toStdString()));
             if (!archive) continue;
             for (const Archive::Entry& entry : archive->entries) {
                 if (entry.type != Archive::PackedData) continue;
+                animations += Model::findAnimations(entry.data).size();
                 for (const Model& model : Model::findAll(entry.data, entry.address)) {
                     ++models;
                     creatures += model.animations.size() > 1;
-                    animations += model.animations.size();
-                    victims += model.victimAnimations.size();
                 }
             }
         }
         qInfo() << models << "models," << creatures << "with several animations," << animations
-                << "animations and" << victims << "for victims";
+                << "animations";
         QVERIFY(models > 0 && creatures > 0);
     }
 };

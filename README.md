@@ -54,8 +54,7 @@ several colours give one model for each.
 A vertex has its position, relative to its bone, and the number of this bone.
 The texture coordinates of triangles are shifted by one corner.
 
-When the model is animated, the mesh is followed by the addresses of the
-animations. Each one has a 16-byte header that starts with the number of
+Animations can be anywhere in the packed data. Each one has a 16-byte header that starts with the number of
 poses, then the poses:
 
 | OFFSET | SIZE | MEANING |
@@ -65,11 +64,13 @@ poses, then the poses:
 | 0x10 | 3 x 2 per bone | rotation around z, y and x, 4096 being a full turn |
 
 A pose takes 16 + 6 x bones bytes, aligned on 4. The game combines the axes in
-the order Y, X, Z.
+the order Y, X, Z. The root has no angle around y: the distance covered straight
+ahead is stored instead.
 
 Creatures also have animations for skeletons of 15 or 14 bones: those of the
-character they catch, on land or under water. They are saved on Regina's
-model as `.victim.*.glb`, and match the attack that has the same duration.
+character they catch, on land or under water, and the `SC*.DAT` files
+hold the animations of the cutscenes. They are saved on Regina's
+model as `.animations.*.glb`. An attack matches the one of the same duration.
 
 ## BACKGROUNDS
 

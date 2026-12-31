@@ -14,5 +14,5 @@ public:
 
 private:
     bool saveModels(const Archive& archive);
-    bool saveVictims(const Model& creature, const std::string& base);
+    bool saveOtherAnimations(const std::vector<Model::Animation>& others);
 };

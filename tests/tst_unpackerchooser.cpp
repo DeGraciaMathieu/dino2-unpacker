@@ -12,26 +12,25 @@ class UnpackerChooserTest : public QObject {
     QTemporaryDir dir{QDir::tempPath() + "/DOOR_WP_XXXXXX"};
 
 private slots:
+    void recognisesArchivesByTheirContent() {
+        const QString path = dir.filePath("ANYTHING.DAT");
+        QVERIFY(Fixtures::write(path, Fixtures::archive({{0, "data"}})));
+
+        const std::unique_ptr<Unpacker> chosen(UnpackerChooser::getUnpackerByFilename(path.toStdString()));
+        QCOMPARE(QString::fromStdString(chosen->getName()), QString("ArchiveUnpacker"));
+    }
+
     void choosesUnpackerFromFilename_data() {
         QTest::addColumn<QString>("filename");
         QTest::addColumn<QString>("unpacker");
 
         const QList<QPair<QString, QString>> rows = {
             {"ITEM.DAT", "ItemUnpacker"},
-            {"COMING.DAT", "ComingUnpacker"},
             {"FILE.DAT", "FileUnpacker"},
             {"DOOR00.DAT", "DoorUnpacker"},
-            {"ARMOR0.DAT", "ArmorUnpacker"},
-            {"CAPLOGO.DAT", "ArmorUnpacker"},
-            {"MAP.BIN", "ArmorUnpacker"},
             {"M_SEL0.PXL", "PXLUnpacker"},
-            {"WP00A.DAT", "WPUnpacker"},
-            {"E10.TEX", "TEXUnpacker"},
             {"ST101.DBS", "StageDBSUnpacker"},
-            {"SUBSCR6.DAT", "Subscr6Unpacker"},
-            {"ENTRY.DAT", "EntryUnpacker"},
             {"WEP_P00.DAT", "WEPUnpacker"},
-            {"CORE.DAT", "ModelUnpacker"},
             {"RESULT.DAT", "ModelUnpacker"},
             {"E10.DAT", "ModelUnpacker"},
             {"CORE00.DAT", "DechunkerUnpacker"},

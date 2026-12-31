@@ -4,48 +4,36 @@ Utility for extracting data from Dino Crisis 2
 
 ## SUPPORTED FILES
 
-| FILE PATTERN | SUPPORTED | NOTES                                                                                            |
-| ------------ | --------- | ------------------------------------------------------------------------------------------------ |
-| \*.PXL       | ✅        | Saves images as PNGs                                                                             |
-| \*.TEX       | ✅        | Saves images as PNGs                                                                             |
-| ARMOR\*.DAT  | 🔨        | Implemented dechunking                                                                           |
-| CAPLOGO.DAT  | ❌        |                                                                                                  |
-| COMING.DAT   | ✅        | RGB555 image with pallette                                                                       |
-| CONTINUE.DAT | ❌        |                                                                                                  |
-| CORE\*.DAT   | 🔨        | WAVE files (DONE), RGB555 textures                                                               |
-| DEMO\*.TRG   | ❌        |                                                                                                  |
-| DOOR\*.DAT   | 🔨        | Extracts textures and soudns and most of 3d models (excpetion is DOOR1900.DAT)                   |
-| E\*.DAT      | ❌        | Enemy data 3D models, WAVE, RGB555 textures (optional)                                           |
-| ENDING.DAT   | ✅        | WAVE files                                                                                       |
-| ENTRY.DAT    | 🔨        | Dino colliseum portraits, some data after                                                        |
-| FILE.DAT     | ✅        | Dino File images stored as RGB555 with pallette                                                  |
-| GAMEOVER.DAT | ❌        |                                                                                                  |
-| ITEM.DAT     | ✅        | Saves images as PNGs                                                                             |
-| KOF\_\*.DAT  | ✅        | Sound effects in WAVE format                                                                     |
-| LOAD.DAT     | ❌        |                                                                                                  |
-| MAP.BIN      | ❌        |                                                                                                  |
-| MAP.DAT      | ❌        | RGB555 images with pallette                                                                      |
-| MAP_ST\*.DAT | ❌        | RGB555 images with pallette                                                                      |
-| ME\_\*.DAT   | ❌        | LAME MP3 Files (Enemy Music)                                                                     |
-| MF\_\*.DAT   | ❌        | LAME MP3 Files (Background Music)                                                                |
-| M_RESULT.DAT | ❌        | Possibly LAME MP3 Files                                                                          |
-| MS\_\*.DAT   | ❌        | LAME MP3 Files (Background Sounds)                                                               |
-| M_TITLE.DAT  | 🔨        | MP3 file at top, WAVE files at bottom (DONE)                                                     |
-| OPENING.DAT  | ❌        |                                                                                                  |
-| OPTION.DAT   | ❌        |                                                                                                  |
-| RES\*.DAT    | ❌        |                                                                                                  |
-| RESULT.DAT   | 🔨        | WAVE files (DONE), something else is also here maybe 3d model and textures for colloseum trophy? |
-| SAVE.DAT     | ❌        |                                                                                                  |
-| SC\*.DAT     | 🔨        | WAVE files (DONE), RGB555 with pallette                                                          |
-| ST\*.DAT     | 🔨        | Mix of files: RGB555 with palletee, WAVE files (DONE) and others                                 |
-| ST\*.DBS     | ✅        | Saves invidual images as JPGs                                                                    |
-| SUBSCR3.DAT  | ❌        |                                                                                                  |
-| SUBSCR6.DAT  | ✅        | RGB555 image with pallette, contains data for boat ride selection screeen                        |
-| TITLE.DAT    | ✅        | WAVE files, maybe something else hides here                                                      |
-| TITLE2.DAT   | ✅        | WAVE files, maybe something else hides here                                                      |
-| WARNING.DAT  | ❌        |                                                                                                  |
-| WEP\_\*.DAT  | 🔨        | WAVE files (DONE), RGB555 images, model data                                                     |
-| WP\*.DAT     | 🔨        | Saves images as PNGs, additional data after images for 75A, 79A, 83A, 84A                        |
+| FILE | EXTRACTED |
+| --- | --- |
+| Any archive (372 `*.DAT`, 28 `*.TEX`) | textures and screens as PNG, music as MP3, sounds as WAV |
+| ST\*.DBS | backgrounds as JPG |
+| \*.PXL, ITEM.DAT, FILE.DAT | images as PNG |
+| DOOR\*.DAT, E\*.DAT, RESULT.DAT, WEP_\*.DAT | partial 3D models |
+
+## ARCHIVE FORMAT
+
+Nearly every file is an archive. It starts with a 0x800-byte directory made of
+0x20-byte entries, closed by the text `dummy header`:
+
+| OFFSET | SIZE | MEANING |
+| --- | --- | --- |
+| 0x00 | 4 | type |
+| 0x04 | 4 | stored size |
+| 0x08 | 4 | load address; for a picture, x (low half) and y (high half) in video memory |
+| 0x0c | 2 + 2 | width (in 16-bit units) and height, for pictures |
+
+The payloads follow in the same order, each one aligned on 0x800 bytes.
+
+| TYPE | CONTENT |
+| --- | --- |
+| 0 | raw data |
+| 1 | texture, cut in tiles of 64x32 bytes |
+| 2 | palette, 16-bit colours |
+| 3 | sound bank, contains WAV files |
+| 4 | MP3 music |
+| 5 | LZSS packed data: models, stages, 320x240 screens |
+| 6 | LZSS packed texture |
 
 ## TESTS
 

@@ -39,12 +39,15 @@ const Dino2 = (() => {
     return false;
   }
 
-  function parseArchive(bytes, offset = 0) {
+  // The PlayStation gives other numbers to the compressed data and to the compressed textures.
+  const CONSOLE_TYPES = { 7: 5, 8: 6 };
+
+  function parseArchive(bytes, offset = 0, fromConsole = false) {
     if (!isArchive(bytes, offset)) return null;
     const data = view(bytes), entries = [];
     let payload = offset + SECTOR;
     for (let at = offset; !isDirectoryEnd(bytes, at); at += 32) {
-      const type = data.getUint32(at, true), size = data.getUint32(at + 4, true);
+      const written = data.getUint32(at, true), type = fromConsole ? CONSOLE_TYPES[written] ?? written : written, size = data.getUint32(at + 4, true);
       const stored = bytes.subarray(payload, payload + size);
       let unpacked = null;
       entries.push({

@@ -60,6 +60,8 @@ document.addEventListener('dragover', event => event.preventDefault());
 document.addEventListener('drop', event => event.preventDefault());
 
 async function load(list) {
+  const track = list.length < 5 && list.find(({ name, size }) => /\.(bin|img)$/i.test(name) && size > 1e8);
+  if (track) return openDisc(track);
   for (const file of list) {
     const voice = /speech/i.test(file.webkitRelativePath || '') && /^\d{4}\.dat$/i.test(file.name);
     files.set(voice ? `VOIX ${file.name.slice(0, 4)}` : file.name.toUpperCase(), file);
@@ -91,7 +93,7 @@ function show(name) {
   gallery.active = name === 'models';
   if (started[name]) return;
   started[name] = true;
-  ({ models: () => gallery.start(), pictures: startPictures, sounds: startSounds, unseen: startUnseen })[name]?.();
+  ({ models: () => gallery.start(), pictures: startPictures, sounds: startSounds, unseen: startUnseen, disc: startDisc })[name]?.();
 }
 $('tabs').addEventListener('click', event => event.target.dataset.tab && show(event.target.dataset.tab));
 
@@ -663,21 +665,34 @@ const previews = {
   },
 };
 
+function part(title, explanation, items, className = '') {
+  if (!items.length) return [];
+  const section = document.createElement('section'), list = Object.assign(document.createElement('div'), { className });
+  section.append(Object.assign(document.createElement('h2'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: explanation }), list);
+  list.append(...items);
+  return [section];
+}
+
+/** Writes with the small letters of the game: 13 per line, from the given place of an image. */
+function smallLetters(text, letters, { left, top, size }, label = text) {
+  const lines = text.split('\n'), width = (Math.max(...lines.map(line => line.trimEnd().length)) + 2) * size, height = (lines.length + 2) * (size + 1);
+  const canvas = Object.assign(document.createElement('canvas'), { width, height, className: 'letters' }), context = canvas.getContext('2d');
+  context.fillRect(0, 0, width, height);
+  lines.forEach((line, y) => [...line].forEach((letter, x) => {
+    const index = letter.charCodeAt(0) - 97;
+    if (index >= 0 && index < 26) context.drawImage(letters, left + index % 13 * size, top + (index / 13 | 0) * size, size, size, (x + 1) * size, (y + 1) * (size + 1), size, size);
+  }));
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', label.replace(/\s+/g, ' ').trim());
+  return canvas;
+}
+
 /** The credit of the navigation screen, with the small letters of the game. */
 async function hiddenCredit() {
   const archive = await archiveOf('CORE.DAT');
   if (!archive) return [];
   const letters = canvasOf(new Dino2.VideoMemory().upload(archive).page(8, 0x7dce));
-  const lines = ['navigation system', '', '', '  programed by', '    gian', '     and', '  capcom all staff', '  thanks'];
-  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80, className: 'letters' }), context = canvas.getContext('2d');
-  context.fillRect(0, 0, 160, 80);
-  lines.forEach((line, y) => [...line].forEach((letter, x) => {
-    if (letter === ' ') return;
-    const index = letter.charCodeAt(0) - 97;
-    context.drawImage(letters, index % 13 * 8, 128 + (index / 13 | 0) * 8, 8, 8, 8 + x * 8, 8 + y * 8, 8, 8);
-  }));
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', lines.join(' ').replace(/ +/g, ' '));
+  const canvas = smallLetters('navigation system\n\n\n  programed by\n    gian\n     and\n  capcom all staff\n  thanks', letters, { left: 0, top: 128, size: 8 });
   return [figure(canvas, 'Reconstitué avec la police du jeu, agrandi')];
 }
 
@@ -717,13 +732,6 @@ async function startUnseen() {
     players.push(figure(Object.assign(new Audio(urlOf(await bytesOf(name), 'audio/wav')), { controls: true }), name));
   }
 
-  const part = (title, explanation, items, className = '') => {
-    if (!items.length) return [];
-    const section = document.createElement('section'), list = Object.assign(document.createElement('div'), { className });
-    section.append(Object.assign(document.createElement('h2'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: explanation }), list);
-    list.append(...items);
-    return [section];
-  };
   $('unseenStatus').textContent = 'Recherche des animations';
   const animations = await previews.start(), credit = await hiddenCredit();
   $('unseenStatus').textContent = `${stages.size} lieux analysés.`;

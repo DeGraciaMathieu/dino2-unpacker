@@ -8,10 +8,13 @@ namespace {
 
 // The block starts with the addresses of its sections.
 constexpr std::size_t SECTIONS = 12;
-enum Section { Walls = 2, Zones = 3, Cameras = 9 };
+enum Section { Walls = 2, Zones = 3, Scripts = 5, Cameras = 9 };
 
 constexpr std::size_t CAMERA_SIZE = 16;
 constexpr std::size_t ZONE_SIZE = 44;
+
+// Arguments of a door: its area, and the stage behind it.
+constexpr std::size_t DOOR_ARGUMENTS = 19, DOOR_CORNERS = 3, DOOR_STAGE = 15;
 
 template <std::size_t N>
 QJsonArray array(const std::array<int, N>& values) {
@@ -107,6 +110,17 @@ std::optional<Stage> Stage::parse(const Bytes& block) {
         !reader.readZones(*zones, stage)) {
         return std::nullopt;
     }
+    if (const auto script = reader.section(Scripts)) {
+        stage.script = Script::parse(Bytes(block.begin() + static_cast<std::ptrdiff_t>(*script), block.end()));
+    }
+
+    const auto show = [&](int camera) {
+        if (static_cast<std::size_t>(camera) < stage.cameras.size()) stage.cameras[camera].shown = true;
+    };
+    for (const Zone& zone : stage.zones) show(zone.camera);
+    if (stage.script) {
+        for (int camera : stage.script->cameras()) show(camera);
+    }
     return stage;
 }
 
@@ -114,7 +128,7 @@ QByteArray Stage::toJson() const {
     QJsonArray cameraList, wallList, zoneList;
     for (const Camera& camera : cameras) {
         cameraList.append(QJsonObject{
-            {"position", array(camera.position)}, {"target", array(camera.target)}, {"focal", camera.focal}});
+            {"position", array(camera.position)}, {"target", array(camera.target)}, {"focal", camera.focal}, {"shown", camera.shown}});
     }
     for (const Wall& wall : walls) {
         QJsonArray solid;
@@ -126,6 +140,27 @@ QByteArray Stage::toJson() const {
         zoneList.append(QJsonObject{{"camera", zone.camera}, {"level", zone.level}, {"enter", points(zone.enter)},
                                     {"leave", points(zone.leave)}});
     }
+    QJsonArray doorList, textList, voiceList;
+    if (script) {
+        for (const Script::GameCall& call : script->calls) {
+            const auto& arguments = call.arguments;
+            if (call.function == Script::Door && arguments.size() == DOOR_ARGUMENTS && arguments[DOOR_STAGE]) {
+                std::array<Point, 4> corners{};
+                for (std::size_t i = 0; i < 8; ++i) {
+                    corners[i / 2][i % 2] = static_cast<std::int16_t>(arguments[DOOR_CORNERS + i].value_or(0));
+                }
+                doorList.append(QJsonObject{
+                    {"to", QString("ST%1").arg(*arguments[DOOR_STAGE], 3, 16, QChar('0')).toUpper()},
+                    {"points", points(corners)}});
+            } else if (call.function == Script::Speak && arguments.size() == 2 && arguments[1]) {
+                voiceList.append(static_cast<int>(*arguments[1]));
+            }
+        }
+        for (const Script::Text& text : script->texts) {
+            textList.append(QJsonObject{{"text", QString::fromStdString(text.text)}, {"shown", text.shown}});
+        }
+    }
     return QJsonDocument(QJsonObject{{"levelHeight", LEVEL_HEIGHT}, {"cameras", cameraList}, {"walls", wallList},
-                                     {"zones", zoneList}}).toJson(QJsonDocument::Compact);
+                                     {"zones", zoneList}, {"doors", doorList}, {"texts", textList},
+                                     {"voices", voiceList}}).toJson(QJsonDocument::Compact);
 }

@@ -71,7 +71,7 @@ private slots:
 
     /// Each stage must have as many cameras as backgrounds, and closed walls.
     void everyStageMatchesItsBackgrounds() {
-        int stages = 0;
+        int stages = 0, texts = 0, hiddenTexts = 0, hiddenCameras = 0;
         std::size_t cameras = 0, walls = 0, zones = 0;
         for (const QString& name : data.entryList({"ST*.DAT"}, QDir::Files)) {
             const auto archive = Archive::parse(Archive::readFile(data.filePath(name).toStdString()));
@@ -85,12 +85,16 @@ private slots:
                 for (const auto& wall : stage->walls) QVERIFY2(wall.points.front() == wall.points.back(), qPrintable(name));
                 for (const auto& zone : stage->zones) QVERIFY2(std::size_t(zone.camera) < stage->cameras.size(), qPrintable(name));
                 ++stages;
+                QVERIFY2(stage->script.has_value(), qPrintable(name));
+                for (const auto& text : stage->script->texts) (text.shown ? texts : hiddenTexts)++;
+                for (const auto& camera : stage->cameras) hiddenCameras += !camera.shown;
                 cameras += stage->cameras.size();
                 walls += stage->walls.size();
                 zones += stage->zones.size();
             }
         }
         qInfo() << stages << "stages," << cameras << "cameras," << walls << "walls," << zones << "zones";
+        qInfo() << texts << "texts," << hiddenTexts << "that nothing shows," << hiddenCameras << "cameras never used";
         QVERIFY(stages > 0);
     }
 

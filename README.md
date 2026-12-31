@@ -106,8 +106,49 @@ starts with the addresses of its sections, three of which are saved as
 - 3, the zones: which camera to show, the level of the ground, the area that
   selects it and the area that keeps it.
 
+The section 5 holds the scripts and the texts of the stage. Every camera and
+every text of the `.stage.json` tells whether something in the stage shows it,
+and the doors give the stage they lead to. The last two cameras of `ST402` are
+marked as never shown, but the program itself uses them for the Giganotosaurus.
+
+The section 8 lists the objects added to the scenery: addresses of the
+triangles and quads, then their numbers. They take 40 and 52 bytes, with a
+position and a colour for each corner. The section 0 has 664 bytes for each
+camera: the ambient light and the fog, then 32 lights of 20 bytes. The
+section 1 is the graph of the places where dinosaurs can walk, the section 7
+the areas where they appear.
+
 The y axis points down, and the ground is at -1000 for each level. With the
 backgrounds, their layers and the models, this is enough to draw a scene again.
+
+## SCRIPTS
+
+| OFFSET | SIZE | MEANING |
+| --- | --- | --- |
+| 0x00 | 2 | number of constants |
+| 0x0c | 4 | size of the code and of the texts |
+| 0x1c | | offset of each function, from here, then the code and the texts |
+| 0x1c + size | 4 each | constants: addresses, offsets of the texts, large numbers |
+
+A script runs on a stack machine. An instruction is a 16-bit word, with the
+operation in its low byte and a variant in the other, followed by its operands:
+
+| OPERATION | SIZE | MEANING |
+| --- | --- | --- |
+| 1, 2 | 6 | load a register, store it |
+| 3 | 6 | compute; the variant is the operator |
+| 4 | 2 | return |
+| 5, 6 | 4 | push, pop; the variant tells where the value is: 0 for the operand itself, 1 register, 2 stack, 6 constant |
+| 7 | 4 | jump, from the instruction itself; the variant is a condition, 0 for always |
+| 8 | 4 | call a function of the script |
+| 0x10 to 0x59 | 2 | call a function of the game, with the arguments on the stack |
+
+Some functions of the game: 0x10 wait, 0x11 show a text, 0x12 set a flag,
+0x1a add a character or a dinosaur, 0x30 door, 0x32 text shown when the player
+examines an area, 0x35 object to pick up, 0x42 speak, 0x4a change the camera.
+
+Texts use 16-bit letters: 0 is a space, 0x4000 a new line, 0x5000 a new page,
+0x6000 waits for a button, 0x3000 asks yes or no, 0xf000 ends the text.
 
 ## VIEWER
 

@@ -179,6 +179,9 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+The Models tab has one card for each of the 135 shapes of the game, and gathers the textures
+and the animations that several files give to the same creature.
+
 The Images tab shows every picture of the game by category in one continuous
 gallery, with a list to jump to a file and a full-screen view driven by the arrow keys.
 

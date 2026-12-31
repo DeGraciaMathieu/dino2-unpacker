@@ -90,10 +90,10 @@ function show(name) {
   document.querySelectorAll('.tab').forEach(tab => { tab.hidden = tab.id !== name; });
   document.querySelectorAll('#tabs button').forEach(button => button.classList.toggle('active', button.dataset.tab === name));
   explorer.active = name === 'explore';
-  gallery.active = name === 'models';
+  models.active = name === 'models';
   if (started[name]) return;
   started[name] = true;
-  ({ models: () => gallery.start(), pictures: () => pictures.start(), sounds: startSounds, unseen: startUnseen, disc: startDisc })[name]?.();
+  ({ models: () => models.start(), pictures: () => pictures.start(), sounds: startSounds, unseen: startUnseen, disc: startDisc })[name]?.();
 }
 $('tabs').addEventListener('click', event => event.target.dataset.tab && show(event.target.dataset.tab));
 
@@ -447,83 +447,6 @@ const explorer = {
     this.player.position = [at[0], this.player.position[1], at[1]];
     if (zone) this.select(zone);
     $('scene').focus();
-  },
-};
-
-/* ---------- Models ---------- */
-
-const gallery = {
-  active: false,
-
-  async start() {
-    this.renderer = new Renderer($('model'));
-    this.angle = [.9, .2];
-    this.zoom = 1;
-    const names = [...files.keys()].filter(name => name.endsWith('.DAT')).sort();
-    this.entries = [];
-    for (const [i, name] of names.entries()) {
-      $('modelInfo').textContent = `Recherche des modèles : ${Math.round(i / names.length * 100)} %`;
-      (await modelsOf(name)).forEach((model, index) => this.entries.push({ name, index, faces: model.triangles.length }));
-      if (i % 8 === 0) this.list();
-    }
-    this.list();
-    $('search').addEventListener('input', () => this.list());
-    $('modelList').addEventListener('change', () => this.open(this.entries[+$('modelList').value]));
-    $('skin').addEventListener('change', () => { this.texture = this.renderer.texture(this.skins[+$('skin').value].image); });
-    $('animation').addEventListener('change', () => { this.date = 0; });
-    const canvas = $('model');
-    canvas.addEventListener('pointerdown', event => canvas.setPointerCapture(event.pointerId));
-    canvas.addEventListener('pointermove', event => {
-      if (!event.buttons) return;
-      this.angle[0] -= event.movementX * .01;
-      this.angle[1] = Math.max(-1.4, Math.min(1.4, this.angle[1] + event.movementY * .01));
-    });
-    canvas.addEventListener('wheel', event => { event.preventDefault(); this.zoom = Math.max(.3, Math.min(4, this.zoom * Math.exp(event.deltaY * .001))); }, { passive: false });
-    await this.open(this.entries.find(entry => entry.name === 'E10.DAT') ?? this.entries[0]);
-    let last = performance.now();
-    const loop = now => {
-      this.date += Math.min(6, (now - last) * TICKS / 1000);
-      last = now;
-      if (this.active && this.model) this.draw();
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  },
-
-  list() {
-    const filter = $('search').value.toUpperCase(), selected = $('modelList').value;
-    $('modelList').replaceChildren(...this.entries.flatMap(({ name, index, faces }, i) =>
-      name.includes(filter) ? [option(i, `${name.replace('.DAT', '')}${index ? ` n° ${index + 1}` : ''} (${faces} faces)`)] : []));
-    $('modelList').value = selected;
-  },
-
-  async open(entry) {
-    $('modelList').value = this.entries.indexOf(entry);
-    const model = (await modelsOf(entry.name))[entry.index];
-    this.skins = await skinsOf(entry.name, model);
-    if (!this.skins.length) this.skins = [{ file: 'aucune', image: GREY }];
-    $('skin').replaceChildren(...this.skins.map(({ file }, i) => option(i, file)));
-    this.texture = this.renderer.texture(this.skins[0].image);
-    $('animation').replaceChildren(option(-1, 'Aucune'), ...model.animations.map((animation, i) => option(i, `${i + 1} (${(animation.duration / TICKS).toFixed(1)} s)`)));
-    $('animation').value = model.animations.length ? 0 : -1;
-    $('modelInfo').textContent = `${model.vertices.length} points, ${model.triangles.length} faces, ${model.bones.length} os, ${model.animations.length} animations`;
-    const { points } = poseModel(model, null), used = [...new Set(model.triangles.flat().map(([index]) => index))].map(index => points[index]);
-    const bounds = [0, 1, 2].map(axis => { const values = used.map(point => point[axis]); return [Math.min(...values), Math.max(...values)]; });
-    this.center = bounds.map(([low, high]) => (low + high) / 2);
-    this.size = Math.hypot(...bounds.map(([low, high]) => high - low));
-    this.date = 0;
-    this.model = model;
-  },
-
-  draw() {
-    const { renderer, model, angle: [turn, tilt], center: target, size } = this, distance = size * 1.5 * this.zoom, scale = Math.max(1, 1500 / size);
-    const animation = model.animations[+$('animation').value], pose = animation && poseAt(animation, this.date % animation.duration);
-    const posed = poseModel(model, pose);
-    // Small objects are enlarged, or the camera would be too close to them.
-    const points = posed.points.map(point => point.map((v, axis) => (v - target[axis]) * scale)), d = distance * scale;
-    renderer.clear(.1, .125, .094);
-    renderer.setCamera({ position: [Math.sin(turn) * Math.cos(tilt) * d, -Math.sin(tilt) * d, Math.cos(turn) * Math.cos(tilt) * d], target: [0, 0, 0], focal: 300 });
-    renderer.drawModel(model, this.texture, { points, lights: posed.lights });
   },
 };
 

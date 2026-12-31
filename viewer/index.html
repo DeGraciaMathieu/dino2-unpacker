@@ -48,20 +48,43 @@
   </aside>
 </main>
 
-<main id="models" class="tab" hidden>
-  <div class="stage"><canvas id="model" width="960" height="720" aria-label="Modèle en 3D"></canvas><p>Glisser pour tourner, molette pour zoomer</p></div>
-  <aside>
-    <input id="search" type="search" placeholder="Filtrer, par exemple E10 ou DOOR" aria-label="Filtrer les modèles">
-    <select id="modelList" size="14" aria-label="Modèles"></select>
-    <label>Texture<select id="skin"></select></label>
-    <label>Animation<select id="animation"></select></label>
-    <p id="modelInfo"></p>
-  </aside>
+<main id="models" class="tab browse" hidden>
+  <nav class="index" aria-label="Modèles">
+    <div id="modelKinds" class="kinds" role="group" aria-label="Catégories"></div>
+    <input id="modelSearch" type="search" placeholder="Filtrer, par exemple raptor" aria-label="Filtrer les modèles">
+    <label>Taille des vignettes<input id="modelSize" type="range" min="140" max="480" step="20" value="240"></label>
+    <p id="modelStatus" role="status"></p>
+  </nav>
+  <div id="modelGallery"></div>
+  <article id="modelView" hidden>
+    <header>
+      <button id="modelBack">← Tous les modèles</button>
+      <h2 id="modelTitle"></h2><span id="modelPosition"></span>
+      <button id="modelPrevious" aria-label="Modèle précédent">←</button>
+      <button id="modelNext" aria-label="Modèle suivant">→</button>
+    </header>
+    <div class="turntable">
+      <canvas id="model" width="1280" height="960" aria-label="Modèle en 3D"></canvas>
+      <div id="modelPlayer">
+        <button id="modelPlay">Pause</button>
+        <input id="modelTime" type="range" min="0" max="1" step="any" value="0" aria-label="Avancement de l’animation">
+        <select id="modelSpeed" aria-label="Vitesse"><option value="0.25">× ¼</option><option value="0.5">× ½</option><option value="1" selected>× 1</option></select>
+        <label class="check"><input type="checkbox" id="modelChain">Enchaîner</label>
+      </div>
+      <p>Glisser pour tourner, molette pour zoomer. Flèches : ← → change de modèle, ↑ ↓ d’animation.</p>
+      <p id="modelInfo"></p>
+      <button id="modelSave">Enregistrer l’image</button>
+    </div>
+    <aside>
+      <section id="modelSkins"><h3>Textures</h3><div id="modelSkinList" class="choices"></div></section>
+      <section id="modelMoves"><h3 id="modelMoveCount"></h3><div id="modelMoveList" class="choices"></div></section>
+    </aside>
+  </article>
 </main>
 
-<main id="pictures" class="tab" hidden>
+<main id="pictures" class="tab browse" hidden>
   <nav class="index" aria-label="Images">
-    <div id="kinds" role="group" aria-label="Catégories"></div>
+    <div id="kinds" class="kinds" role="group" aria-label="Catégories"></div>
     <input id="pictureSearch" type="search" placeholder="Filtrer, par exemple ST6" aria-label="Filtrer les fichiers">
     <ul id="pictureList"></ul>
     <label>Taille des images<input id="pictureSize" type="range" min="120" max="640" step="20" value="240"></label>
@@ -102,6 +125,7 @@
 <script src="playstation.js"></script>
 <script src="renderer.js"></script>
 <script src="app.js"></script>
+<script src="models.js"></script>
 <script src="pictures.js"></script>
 <script src="disc.js"></script>
 </body>

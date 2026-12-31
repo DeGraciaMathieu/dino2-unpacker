@@ -93,7 +93,7 @@ function show(name) {
   gallery.active = name === 'models';
   if (started[name]) return;
   started[name] = true;
-  ({ models: () => gallery.start(), pictures: startPictures, sounds: startSounds, unseen: startUnseen, disc: startDisc })[name]?.();
+  ({ models: () => gallery.start(), pictures: () => pictures.start(), sounds: startSounds, unseen: startUnseen, disc: startDisc })[name]?.();
 }
 $('tabs').addEventListener('click', event => event.target.dataset.tab && show(event.target.dataset.tab));
 
@@ -249,6 +249,15 @@ const explorer = {
     if (stage.zones.length) this.goTo(stage.zones.find(zone => zone.camera > 0) ?? stage.zones[0]);
     else await this.look(0);
     $('scene').focus();
+  },
+
+  /** Goes to a camera of any stage. */
+  async visit(name, camera) {
+    $('stage').value = name;
+    await this.enter(name);
+    const zone = this.stage.zones.find(z => z.camera === camera);
+    if (zone) this.goTo(zone);
+    else this.look(camera);
   },
 
   /** The best place to stand in front of a camera. */
@@ -518,7 +527,7 @@ const gallery = {
   },
 };
 
-/* ---------- Pictures and sounds ---------- */
+/* ---------- Sounds, and helpers for pictures ---------- */
 
 function canvasOf({ width, height, pixels }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
@@ -539,31 +548,6 @@ function urlOf(bytes, type) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   urls.push(url);
   return url;
-}
-
-async function startPictures() {
-  const names = [...files.keys()].filter(name => /\.(DAT|TEX|PXL|DBS)$/.test(name)).sort(), select = $('pictureFile');
-  for (const name of names) {
-    if (/\.(DBS|PXL)$/.test(name)) { select.append(option(name)); continue; }
-    if (/^(MAP|ARMOR\d\d)\.DAT$/.test(name) || (await archiveOf(name))?.entries.some(({ type }) => type === 1 || type === 6)) select.append(option(name));
-  }
-  const open = async () => {
-    const name = select.value, bytes = await bytesOf(name);
-    let items;
-    if (name.endsWith('.DBS')) {
-      items = Dino2.parseBackgrounds(bytes).flatMap(({ jpeg, sprites }, i) =>
-        [photo(jpeg, `Caméra ${i + 1}`), ...(sprites ? [figure(canvasOf(sprites), `Caméra ${i + 1}, décor ajouté`)] : [])]);
-    } else if (name === 'MAP.DAT') {
-      items = Dino2.maps(bytes).flatMap((levels, i) => levels.map((level, j) => figure(canvasOf(level), `Plan ${i + 1}${j ? ', étage' : ''}`)));
-    } else {
-      const list = name.endsWith('.PXL') ? [Dino2.screen(bytes)] : Dino2.pictures(await archiveOf(name));
-      items = list.map(image => figure(canvasOf(image), `${image.width} × ${image.height}`));
-    }
-    if (name === select.value) $('gallery').replaceChildren(...items);
-  };
-  select.value = files.has('SAVE.DAT') ? 'SAVE.DAT' : names[0];
-  select.addEventListener('change', open);
-  open();
 }
 
 async function startSounds() {

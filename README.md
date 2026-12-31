@@ -84,6 +84,23 @@ A `ST*.DBS` file is a list of archives, one per camera, with:
 
 The last two are missing when nothing stands in front of the characters.
 
+The distances of the pieces are in units of about 12 game units.
+
+## STAGES
+
+The packed data of a `ST*.DAT` file loaded at 0x5e0000 describes the stage. It
+starts with the addresses of its sections, three of which are saved as
+`.stage.json`:
+
+- 9, the cameras, in the order of the backgrounds: position, distance of the
+  screen for a width of 320 pixels, and target;
+- 2, the walls: closed lines seen from above;
+- 3, the zones: which camera to show, the level of the ground, the area that
+  selects it and the area that keeps it.
+
+The y axis points down, and the ground is at -1000 for each level. With the
+backgrounds, their layers and the models, this is enough to draw a scene again.
+
 ## TESTS
 
 ```

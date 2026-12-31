@@ -145,6 +145,37 @@ const Dino2 = (() => {
     return result;
   }
 
+  const paletteOf = source => Uint32Array.from({ length: source.length >> 1 }, (_, i) => colour(source[i * 2] | source[i * 2 + 1] << 8));
+
+  /** Picture stored row by row, one byte per pixel. */
+  function linear(bytes, width, height, palette) {
+    const result = image(width, height), colours = paletteOf(palette);
+    for (let i = 0; i < width * height; i++) result.pixels[i] = colours[bytes[i]] ?? 0;
+    return result;
+  }
+
+  /** The 128 letters of the game, 28x28 pixels each. */
+  function font(bytes) {
+    const result = image(16 * 28, 8 * 28);
+    for (let i = 0; i < result.pixels.length; i++) {
+      const letter = i / 784 | 0, pixel = i % 784, level = i & 1 ? bytes[i >> 1] >> 4 : bytes[i >> 1] & 15;
+      result.pixels[((letter >> 4) * 28 + (pixel / 28 | 0)) * result.width + (letter & 15) * 28 + pixel % 28] = (level * 17 << 24 | 0xffffff) >>> 0;
+    }
+    return result;
+  }
+
+  /** The maps of the stages: two levels, often the same. */
+  function maps(bytes) {
+    const result = [], size = 0x10800;
+    for (let at = 0; at + size <= bytes.length; at += size) {
+      const palette = { data: bytes.subarray(at + 0x10000, at + 0x10020) };
+      const levels = [0, 1].map(i => bytes.subarray(at + i * 0x8000, at + (i + 1) * 0x8000));
+      const same = levels[0].every((value, i) => value === levels[1][i]);
+      result.push((same ? [levels[0]] : levels).map(data => picture({ width: 64, height: 256, data }, palette)));
+    }
+    return result;
+  }
+
   /** Every picture of an archive: textures with their palette, and screens. */
   function pictures(archive) {
     const result = [];
@@ -157,6 +188,8 @@ const Dino2 = (() => {
       if (isTexture(entry)) { if (palettes.length) flush(); textures.push(entry); }
       else if (entry.type === 2) palettes.push(entry);
       else if (entry.type === 5 && entry.data.length === 320 * 240 * 2) result.push(screen(entry.data));
+      else if (entry.type === 5 && entry.data.length === 256 * 256 + 512) result.push(linear(entry.data, 256, 256, entry.data.subarray(-512)));
+      else if (entry.type === 7) result.push(font(entry.data));
     }
     flush();
     return result;
@@ -235,6 +268,57 @@ const Dino2 = (() => {
     return result;
   }
 
+  /* Scripts: a stack machine described in the README. */
+  const LOAD = 1, COMPUTE = 3, RETURN = 4, PUSH = 5, JUMP = 7, CALL = 8, DOOR = 0x30, SPEAK = 0x42, SET_CAMERA = 0x4a;
+  const SIZES = { 1: 6, 2: 6, 3: 6, 5: 4, 6: 4, 7: 4, 8: 4 };
+  const LETTERS = { 0: ' ', 3: ',', 4: '.', 5: '.', 7: '…', 8: '“', 9: '”', 0x4000: '\n', 0x5000: '\n' };
+
+  function parseScript(block, start) {
+    const data = view(block), base = start + 0x1c, u16 = at => data.getUint16(base + at, true), u32 = at => data.getUint32(base + at, true);
+    const size = data.getUint32(start + 12, true), constants = Array.from({ length: data.getUint16(start, true) }, (_, i) => u32(size + i * 4));
+    const code = new Map(), branches = [];
+    for (let at = 0, end = size; at < end; at += 4) { branches.push(u32(at)); end = Math.min(end, u32(at)); }
+    while (branches.length) {
+      for (let at = branches.pop(); !code.has(at);) {
+        const word = u16(at), operation = word & 255, variant = word >> 8, length = SIZES[operation] ?? 2;
+        const operands = Array.from({ length: length / 2 - 1 }, (_, i) => u16(at + 2 + i * 2));
+        code.set(at, { operation, variant, operands, length });
+        if (operation === RETURN) break;
+        if (operation === JUMP) { branches.push(at + (operands[0] << 16 >> 16)); if (!variant) break; }
+        at += length;
+      }
+    }
+
+    const offsets = [...code.keys()].sort((a, b) => a - b), used = new Set(), cameras = new Set(), loaded = [], doors = [], voices = [];
+    let stack = [], computed = false;
+    offsets.forEach((at, i) => {
+      const { operation, variant, operands } = code.get(at), next = code.get(offsets[i + 1]);
+      if (operation === PUSH) {
+        if (variant === 6) used.add(constants[operands[0]]);
+        stack.push(variant === 0 ? operands[0] : variant === 6 ? constants[operands[0]] : null);
+      } else if (operation === LOAD && (operands[0] & 255) === 0) loaded.push(operands[1]);
+      else if (operation === COMPUTE && !variant && (operands[0] & 255) === 255) stack = stack.slice(0, Math.max(0, stack.length - operands[1]));
+      else if (operation === RETURN) stack = [];
+      else if (operation > CALL) {
+        const count = next?.operation === COMPUTE ? next.operands[1] : 0, values = count ? stack.slice(-count) : [];
+        if (operation === DOOR) doors.push(values[15]);
+        if (operation === SPEAK) voices.push(values[1]);
+        if (operation === SET_CAMERA) values[0] === null ? computed = true : cameras.add(values[0]);
+      }
+    });
+    if (computed) loaded.forEach(camera => cameras.add(camera)); // the number comes from a register
+
+    const texts = [], last = offsets.at(-1);
+    for (let at = last + code.get(last).length, from = at, text = ''; at < size; at += 2) {
+      const letter = u16(at);
+      if (letter !== 0xf000) { text += LETTERS[letter] ?? (letter > 0x20 && letter < 0x7f ? String.fromCharCode(letter) : ''); continue; }
+      if (/[a-z].*[a-z]/is.test(text)) texts.push({ text: text.trim(), shown: [...used].some(offset => offset >= from && offset <= at) });
+      text = '';
+      from = at + 2;
+    }
+    return { cameras, doors, voices, texts };
+  }
+
   function parseStage(block) {
     const data = view(block), section = i => data.getUint32(i * 4, true) - STAGE_ADDRESS;
     const s = at => data.getInt16(at, true), point = at => [s(at), s(at + 2)], stage = { cameras: [], walls: [], zones: [] };
@@ -256,6 +340,8 @@ const Dino2 = (() => {
       const at = zones + 4 + i * 44, four = start => [0, 1, 2, 3].map(j => point(at + start + j * 4));
       stage.zones.push({ camera: block[at + 4], level: block[at + 6], enter: four(12), leave: four(28) });
     }
+    stage.script = parseScript(block, section(5));
+    stage.cameras.forEach((camera, i) => { camera.shown = stage.script.cameras.has(i) || stage.zones.some(zone => zone.camera === i); });
     return stage;
   }
 
@@ -276,6 +362,7 @@ const Dino2 = (() => {
           background.pieces.push({ x: list.data[4 + i * 4] * 16, y: list.data[5 + i * 4] * 16, depth: positions.getUint16(6 + i * 4, true) * DEPTH_UNIT, image: piece });
         }
       }
+      if (pixels?.type === 8) background.sprites = linear(pixels.data, pixels.width * 2, pixels.height, archive.entries[2].data);
       result.push(background);
     }
     return result;
@@ -293,6 +380,6 @@ const Dino2 = (() => {
     return result;
   }
 
-  return { STAGE_ADDRESS, LEVEL_HEIGHT, DEPTH_UNIT, VideoMemory, isArchive, parseArchive, pictures, screen, findModels, findAnimations, parseStage, parseBackgrounds, findSounds };
+  return { STAGE_ADDRESS, LEVEL_HEIGHT, DEPTH_UNIT, VideoMemory, isArchive, parseArchive, pictures, screen, maps, findModels, findAnimations, parseStage, parseBackgrounds, findSounds };
 })();
 if (typeof module !== 'undefined') module.exports = Dino2;

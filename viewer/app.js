@@ -91,7 +91,7 @@ function show(name) {
   gallery.active = name === 'models';
   if (started[name]) return;
   started[name] = true;
-  ({ models: () => gallery.start(), pictures: startPictures, sounds: startSounds })[name]?.();
+  ({ models: () => gallery.start(), pictures: startPictures, sounds: startSounds, unseen: startUnseen })[name]?.();
 }
 $('tabs').addEventListener('click', event => event.target.dataset.tab && show(event.target.dataset.tab));
 
@@ -530,6 +530,8 @@ function figure(content, caption) {
   return element;
 }
 
+const photo = (jpeg, caption) => figure(Object.assign(new Image(), { src: urlOf(jpeg, 'image/jpeg'), alt: '', loading: 'lazy' }), caption);
+
 const urls = [];
 function urlOf(bytes, type) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
@@ -541,13 +543,16 @@ async function startPictures() {
   const names = [...files.keys()].filter(name => /\.(DAT|TEX|PXL|DBS)$/.test(name)).sort(), select = $('pictureFile');
   for (const name of names) {
     if (/\.(DBS|PXL)$/.test(name)) { select.append(option(name)); continue; }
-    if ((await archiveOf(name))?.entries.some(({ type }) => type === 1 || type === 6)) select.append(option(name));
+    if (/^(MAP|ARMOR\d\d)\.DAT$/.test(name) || (await archiveOf(name))?.entries.some(({ type }) => type === 1 || type === 6)) select.append(option(name));
   }
   const open = async () => {
     const name = select.value, bytes = await bytesOf(name);
     let items;
     if (name.endsWith('.DBS')) {
-      items = Dino2.parseBackgrounds(bytes).map(({ jpeg }, i) => figure(Object.assign(new Image(), { src: urlOf(jpeg, 'image/jpeg'), alt: '' }), `Caméra ${i + 1}`));
+      items = Dino2.parseBackgrounds(bytes).flatMap(({ jpeg, sprites }, i) =>
+        [photo(jpeg, `Caméra ${i + 1}`), ...(sprites ? [figure(canvasOf(sprites), `Caméra ${i + 1}, décor ajouté`)] : [])]);
+    } else if (name === 'MAP.DAT') {
+      items = Dino2.maps(bytes).flatMap((levels, i) => levels.map((level, j) => figure(canvasOf(level), `Plan ${i + 1}${j ? ', étage' : ''}`)));
     } else {
       const list = name.endsWith('.PXL') ? [Dino2.screen(bytes)] : Dino2.pictures(await archiveOf(name));
       items = list.map(image => figure(canvasOf(image), `${image.width} × ${image.height}`));
@@ -578,4 +583,62 @@ async function startSounds() {
   };
   select.addEventListener('change', open);
   open();
+}
+
+/* ---------- Never seen ---------- */
+
+// The program itself goes to these stages: the beginning, and the two mini-games.
+const ENTRANCES = ['ST000', 'ST905', 'ST906'];
+// And it shows these cameras when the Giganotosaurus attacks.
+const PROGRAM_CAMERAS = { ST402: [39, 40] };
+
+async function startUnseen() {
+  const names = [...files.keys()].filter(name => /^ST\w{3}\.DAT$/.test(name) && files.has(name.replace('.DAT', '.DBS'))).map(name => name.slice(0, 5)).sort();
+  const stages = new Map(), reached = new Set(ENTRANCES), spoken = new Set();
+  for (const name of names) {
+    $('unseenStatus').textContent = `Lecture des scripts : ${name}`;
+    const block = Dino2.parseArchive(await bytesOf(`${name}.DAT`)).entries.find(({ type, address }) => type === 5 && address === Dino2.STAGE_ADDRESS);
+    if (!block) continue;
+    const stage = Dino2.parseStage(block.data);
+    stages.set(name, stage);
+    // A door seldom leads to its own stage.
+    stage.script.doors.forEach(to => { const id = to === null ? '' : `ST${to.toString(16).padStart(3, '0').toUpperCase()}`; if (id !== name) reached.add(id); });
+    stage.script.voices.forEach(voice => spoken.add(voice));
+  }
+
+  const rooms = [], views = [], texts = [];
+  for (const [name, stage] of stages) {
+    const lost = !reached.has(name), hidden = stage.cameras.flatMap(({ shown }, i) => !shown && !PROGRAM_CAMERAS[name]?.includes(i) ? [i] : []);
+    if (lost || hidden.length) {
+      const backgrounds = Dino2.parseBackgrounds(await bytesOf(`${name}.DBS`));
+      if (lost) rooms.push(...backgrounds.map(({ jpeg }, i) => photo(jpeg, `${name}, caméra ${i + 1}`)));
+      else views.push(...hidden.map(i => photo(backgrounds[i].jpeg, `${name}, caméra ${i + 1}`)));
+    }
+    for (const { text, shown } of stage.script.texts) {
+      if (shown || lost) continue;
+      const quote = Object.assign(document.createElement('blockquote'), { textContent: text });
+      texts.push(figure(quote, name));
+    }
+  }
+  // From 1000, the voices are those of the mini-games, called by the program.
+  const voices = [...files.keys()].filter(name => name.startsWith('VOIX')).map(name => +name.slice(5)).filter(id => id < 1000 && !spoken.has(id)).sort((a, b) => a - b);
+  const players = [];
+  for (const id of voices) {
+    const name = `VOIX ${String(id).padStart(4, '0')}`;
+    players.push(figure(Object.assign(new Audio(urlOf(await bytesOf(name), 'audio/wav')), { controls: true }), name));
+  }
+
+  const part = (title, explanation, items, className = '') => {
+    if (!items.length) return [];
+    const section = document.createElement('section'), list = Object.assign(document.createElement('div'), { className });
+    section.append(Object.assign(document.createElement('h2'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: explanation }), list);
+    list.append(...items);
+    return [section];
+  };
+  $('unseenStatus').textContent = `${stages.size} lieux analysés.`;
+  $('unseenList').replaceChildren(
+    ...part('Les salles sans porte', 'Aucune porte du jeu ne mène à ces lieux. Vous pouvez y entrer depuis l’onglet Explorer.', rooms, 'photos'),
+    ...part(`${views.length} décors jamais montrés`, 'Ces images appartiennent à des lieux du jeu, mais ni les déplacements ni les scripts ne choisissent leur caméra.', views, 'photos'),
+    ...part(`${players.length} répliques jamais dites`, 'Elles ont été enregistrées, et aucun script ne les joue.', players, 'voices'),
+    ...part(`${texts.length} textes jamais affichés`, 'Ils sont dans les fichiers du jeu, sans rien pour les faire apparaître.', texts, 'texts'));
 }

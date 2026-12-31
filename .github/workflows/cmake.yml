@@ -12,6 +12,15 @@ env:
   QT_VERSION: 6.10.*
 
 jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - run: node --test viewer/tests/*.test.js
+
   build:
     # The CMake configure and build commands are platform agnostic and should work equally well on Windows or Mac.
     # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix

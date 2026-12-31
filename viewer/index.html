@@ -15,6 +15,7 @@
     <button data-tab="pictures">Images</button>
     <button data-tab="sounds">Sons</button>
     <button data-tab="unseen">Jamais vu</button>
+    <button data-tab="disc">Disque PS1</button>
   </nav>
 </header>
 
@@ -22,6 +23,8 @@
   <p class="lead">Promenez-vous dans les décors du jeu, avec ses caméras, ses personnages et ses animations.</p>
   <label class="button">Choisir le dossier du jeu<input id="folder" type="file" webkitdirectory multiple></label>
   <p>Il faut la version PC. Choisissez son dossier <code>Data</code>, ou le dossier entier du jeu pour avoir aussi les voix.</p>
+  <label class="button">Choisir un disque PS1<input class="disc" type="file" accept=".bin,.img"></label>
+  <p>Pour la version PlayStation, choisissez le fichier <code>.bin</code> de la première piste, le plus gros. Il montre ce que la version PC n’a pas.</p>
   <p>Tout reste sur votre ordinateur : rien n'est envoyé, et cette page ne contient aucune donnée du jeu.</p>
   <p id="status" role="status"></p>
 </section>
@@ -72,8 +75,17 @@
   <div id="unseenList"></div>
 </main>
 
+<main id="disc" class="tab wide" hidden>
+  <p class="lead">Ce que le disque PlayStation contient de plus que la version PC.</p>
+  <label class="button" id="discPicker">Choisir un disque PS1<input class="disc" type="file" accept=".bin,.img"></label>
+  <p id="discStatus" role="status"></p>
+  <div id="discList"></div>
+</main>
+
 <script src="formats.js"></script>
+<script src="playstation.js"></script>
 <script src="renderer.js"></script>
 <script src="app.js"></script>
+<script src="disc.js"></script>
 </body>
 </html>

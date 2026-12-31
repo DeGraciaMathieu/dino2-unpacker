@@ -32,9 +32,18 @@ select, input[type=search] { width: 100%; padding: 8px; border: 1px solid var(--
 figcaption { color: var(--dim); font-size: 13px; }
 #players { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 16px; } audio { width: 100%; }
 .wide label { max-width: 420px; }
-#unseen h2 { margin: 32px 0 4px; font-size: 20px; } #unseen section > p, #unseenStatus { margin: 0 0 16px; color: var(--dim); max-width: 640px; }
-#unseen figure { margin: 0; } #unseen img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; }
-#unseen canvas { display: block; width: 100%; border-radius: 4px; } .letters { image-rendering: pixelated; }
+:is(#unseen, #disc) h2 { margin: 32px 0 4px; font-size: 20px; } :is(#unseen, #disc) section > p, #unseenStatus, #discStatus { margin: 0 0 16px; color: var(--dim); max-width: 640px; }
+:is(#unseen, #disc) figure { margin: 0; } :is(#unseen, #disc) img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; }
+:is(#unseen, #disc) canvas { display: block; width: 100%; border-radius: 4px; } .letters { image-rendering: pixelated; }
 .photos, .voices, .texts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 blockquote { margin: 0 0 4px; padding-left: 12px; border-left: 2px solid var(--line); white-space: pre-line; }
 @media (max-width: 900px) { .tab { grid-template-columns: 1fr; padding: 12px; } }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.5rem; align-items: start; }
+.diary { margin: 0; }
+.diary dt { font: .8rem monospace; opacity: .7; }
+.diary dd { margin: 0 0 .7rem; }
+.movie { display: grid; gap: .5rem; }
+.names { max-width: 640px; display: grid; gap: .5rem; }
+.names textarea { width: 100%; font: .8rem monospace; background: transparent; color: inherit; }
+#disc pre { font: .85rem/1.4 monospace; overflow-x: auto; margin: 0; }
+@media (max-width: 700px) { .split { grid-template-columns: 1fr; } }

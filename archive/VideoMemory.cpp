@@ -106,6 +106,33 @@ QImage VideoMemory::picture(const Archive::Entry& texture, const Archive::Entry&
     return image;
 }
 
+QImage VideoMemory::linear(const Bytes& pixels, int width, int height, const Bytes& palette, std::size_t firstColour) {
+    QImage image(width, height, QImage::Format_ARGB32);
+    image.fill(0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const std::size_t pixel = static_cast<std::size_t>(y) * width + x;
+            if (pixel >= pixels.size()) return image;
+            const std::size_t index = (firstColour + pixels[pixel]) * 2;
+            if (index + 1 < palette.size()) image.setPixel(x, y, colour(readU16(palette, index)));
+        }
+    }
+    return image;
+}
+
+QImage VideoMemory::font(const Bytes& pixels) {
+    constexpr int SIZE = 28, COLUMNS = 16, ROWS = 8;
+    QImage image(COLUMNS * SIZE, ROWS * SIZE, QImage::Format_ARGB32);
+    image.fill(0);
+    for (std::size_t i = 0; i < pixels.size() * 2 && i < std::size_t(COLUMNS * ROWS * SIZE * SIZE); ++i) {
+        const int letter = static_cast<int>(i / (SIZE * SIZE)), pixel = static_cast<int>(i % (SIZE * SIZE));
+        const int alpha = (i % 2 ? pixels[i / 2] >> 4 : pixels[i / 2] & 0x0f) * 17;
+        image.setPixel(letter % COLUMNS * SIZE + pixel % SIZE, letter / COLUMNS * SIZE + pixel / SIZE,
+                       qRgba(255, 255, 255, alpha));
+    }
+    return image;
+}
+
 QRgb VideoMemory::colour(std::uint16_t value) {
     const auto scale = [](unsigned component) { return static_cast<int>((component & 0x1f) * 255 / 31); };
     return value == 0 ? qRgba(0, 0, 0, 0) : qRgb(scale(value), scale(value >> 5), scale(value >> 10));

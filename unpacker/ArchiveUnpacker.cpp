@@ -85,7 +85,7 @@ int ArchiveUnpacker::unpack() {
     }
 
     bool saved = true;
-    int textures = 0, screens = 0, musics = 0;
+    int textures = 0, screens = 0, musics = 0, linears = 0;
     const bool isStage = std::filesystem::path(filename).filename().string().rfind("ST", 0) == 0;
 
     // Textures usually alternate with their palette, but some files store
@@ -110,6 +110,12 @@ int ArchiveUnpacker::unpack() {
             palettes.push_back(&entry);
         } else if (entry.isScreen()) {
             saved &= save(VideoMemory::screen(entry.data), filename + ".screen." + std::to_string(screens++) + ".png");
+        } else if (entry.isPicture()) {
+            const Bytes palette(entry.data.end() - 512, entry.data.end());
+            saved &= save(VideoMemory::linear(entry.data, 256, 256, palette),
+                          filename + ".picture." + std::to_string(linears++) + ".png");
+        } else if (entry.type == Archive::Font) {
+            saved &= save(VideoMemory::font(entry.data), filename + ".font.png");
         } else if (isStage && entry.type == Archive::PackedData && entry.address == Stage::ADDRESS) {
             const auto stage = Stage::parse(entry.data);
             if (!stage) {

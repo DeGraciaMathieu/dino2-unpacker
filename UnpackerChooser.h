@@ -9,6 +9,7 @@
 #include "unpacker/PXLUnpacker.h"
 #include "unpacker/StageDBSUnpacker.h"
 #include "unpacker/FileUnpacker.h"
+#include "unpacker/MapUnpacker.h"
 
 class UnpackerChooser {
     public:
@@ -18,6 +19,8 @@ class UnpackerChooser {
                 return new ItemUnpacker(filename);
             } else if (base == "FILE.DAT") {
                 return new FileUnpacker(filename);
+            } else if (base == "MAP.DAT") {
+                return new MapUnpacker(filename);
             } else if (base.find(".PXL") != std::string::npos) {
                 return new PXLUnpacker(filename);
             } else if (base.find(".DBS") != std::string::npos) {

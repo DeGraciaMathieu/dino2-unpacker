@@ -58,6 +58,32 @@ private slots:
         QCOMPARE(tile(png, 1, 2), to8Bit(5));
     }
 
+    void mapsHaveSixteenColoursAndTwoLevels() {
+        const QByteArray level(256 * 128, '\x21'), upper(256 * 128, '\x33');
+        const QString path = unpack("MAP.DAT", level + level + palette() + level + upper + palette());
+
+        QCOMPARE(QDir(path + "_pngs").entryList(QDir::Files), QStringList({"0.png", "1.png", "1.upper.png"}));
+        const QImage png(path + "_pngs/1.png");
+        QCOMPARE(png.size(), QSize(256, 256));
+        QCOMPARE(qRed(png.pixel(0, 0)), 1 * 255 / 31);
+        QCOMPARE(qRed(png.pixel(1, 0)), 2 * 255 / 31);
+        QCOMPARE(qRed(QImage(path + "_pngs/1.upper.png").pixel(0, 0)), 3 * 255 / 31);
+    }
+
+    void armoursAndLettersAreReadFromArchives() {
+        QByteArray armour(256 * 256, '\0');
+        armour[256 * 2 + 5] = 9;
+        QByteArray letters(128 * 28 * 28 / 2, '\0');
+        letters['A' * 28 * 28 / 2] = '\xf0'; // second pixel of the A
+        const QString path = unpack("CORE.DAT", archive({{5, packLiterals(armour + redPalette())}, {7, letters}}));
+
+        QCOMPARE(qRed(QImage(path + ".picture.0.png").pixel(5, 2)), 9 * 255 / 31);
+        const QImage font(path + ".font.png");
+        QCOMPARE(font.size(), QSize(16 * 28, 8 * 28));
+        QCOMPARE(qAlpha(font.pixel(1 * 28 + 1, 4 * 28)), 255);
+        QCOMPARE(qAlpha(font.pixel(1 * 28, 4 * 28)), 0);
+    }
+
     void pxlIsARawScreen() {
         QByteArray pixels;
         for (int i = 0; i < 320 * 240; ++i) appendU16(pixels, i == 320 ? 0x7c00 : 0x001f);

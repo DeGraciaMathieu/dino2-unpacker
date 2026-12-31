@@ -20,6 +20,9 @@ public:
         QImage overlay;
         /// Distance of each piece from the camera, 0 where there is none.
         QImage depth;
+        /// Parts of the scenery kept as ordinary pictures, in a few stages: the
+        /// ship, which moves over the sea, and things very close to the camera.
+        QImage sprites;
     };
 
     StageDBSUnpacker(std::string filename);

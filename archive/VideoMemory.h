@@ -30,6 +30,12 @@ public:
     /// A texture entry coloured with the palette entry that follows it.
     static QImage picture(const Archive::Entry& texture, const Archive::Entry& palette);
 
+    /// Picture stored row by row, one byte per pixel.
+    static QImage linear(const Bytes& pixels, int width, int height, const Bytes& palette, std::size_t firstColour = 0);
+
+    /// The 128 letters of the game, 28x28 pixels each, in ASCII order.
+    static QImage font(const Bytes& pixels);
+
     /// Colour of a 16-bit value: 0 is transparent.
     static QRgb colour(std::uint16_t value);
 

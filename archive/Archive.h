@@ -22,6 +22,7 @@ public:
         Music = 4,
         PackedData = 5,
         PackedTexture = 6,
+        Font = 7,
         PackedOverlay = 8,
     };
 
@@ -40,6 +41,8 @@ public:
         bool isPalette() const { return type == Palette; }
         /// A 320x240 picture in 16-bit colours, stored as ordinary data.
         bool isScreen() const { return type == PackedData && data.size() == 320 * 240 * 2; }
+        /// A 256x256 picture followed by its palette: the armours.
+        bool isPicture() const { return type == PackedData && data.size() == 256 * 256 + 512; }
     };
 
     static bool isArchive(const Bytes& file, std::size_t offset = 0);

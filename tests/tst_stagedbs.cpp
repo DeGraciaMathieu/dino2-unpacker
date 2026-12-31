@@ -60,6 +60,21 @@ private slots:
         QCOMPARE(int(reinterpret_cast<const quint16*>(depth.constScanLine(48))[32]), 0);
     }
 
+    void keepsTheSpritesOfTheShip() {
+        QByteArray pixels(256 * 32, '\0');
+        pixels[256 + 3] = 7;
+        const QString path = dir.filePath("ST000.DBS");
+        QVERIFY(write(path, archive({{0, emptyList()}, {0, "jpeg"}, {2, redPalette()},
+                                     {8, packLiterals(pixels), 0, size(128, 32)}})));
+
+        QCOMPARE(StageDBSUnpacker(path.toStdString()).unpack(), 0);
+
+        const QImage sprites(path + "_jpgs/00.sprites.png");
+        QCOMPARE(sprites.size(), QSize(256, 32));
+        QCOMPARE(sprites.pixel(3, 1), qRgb(7 * 255 / 31, 0, 0));
+        QCOMPARE(qAlpha(sprites.pixel(3, 0)), 0);
+    }
+
     void failsOnUnknownContent() {
         const QString path = dir.filePath("ST103.DBS");
         QVERIFY(write(path, chunk(0)));

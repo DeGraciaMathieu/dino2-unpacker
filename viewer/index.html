@@ -59,9 +59,25 @@
   </aside>
 </main>
 
-<main id="pictures" class="tab wide" hidden>
-  <label>Fichier<select id="pictureFile"></select></label>
+<main id="pictures" class="tab" hidden>
+  <nav class="index" aria-label="Images">
+    <div id="kinds" role="group" aria-label="Catégories"></div>
+    <input id="pictureSearch" type="search" placeholder="Filtrer, par exemple ST6" aria-label="Filtrer les fichiers">
+    <ul id="pictureList"></ul>
+    <label>Taille des images<input id="pictureSize" type="range" min="120" max="640" step="20" value="240"></label>
+  </nav>
   <div id="gallery"></div>
+  <dialog id="large" aria-label="Image agrandie">
+    <div id="largeImage"></div>
+    <footer>
+      <p id="largeCaption"></p>
+      <button id="largeExplore">Y aller</button>
+      <button id="largeSave">Enregistrer</button>
+      <button id="largePrevious" aria-label="Image précédente">←</button>
+      <button id="largeNext" aria-label="Image suivante">→</button>
+      <button id="largeClose">Fermer</button>
+    </footer>
+  </dialog>
 </main>
 
 <main id="sounds" class="tab wide" hidden>
@@ -86,6 +102,7 @@
 <script src="playstation.js"></script>
 <script src="renderer.js"></script>
 <script src="app.js"></script>
+<script src="pictures.js"></script>
 <script src="disc.js"></script>
 </body>
 </html>

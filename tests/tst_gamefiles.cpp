@@ -2,25 +2,15 @@
 
 #include "Fixtures.h"
 #include "archive/Archive.h"
+#include "model/Model.h"
 #include "unpacker/ArchiveUnpacker.h"
-#include "unpacker/DC2ModelExtractor.h"
 #include "unpacker/StageDBSUnpacker.h"
 
 /// Optional checks against a real copy of the game, see DC2_DATA_DIR in the README.
 class GameFilesTest : public QObject {
     Q_OBJECT
 
-    QTemporaryDir dir;
     QDir data;
-
-    QStringList copy(const QString& pattern) {
-        QStringList paths;
-        for (const QString& name : data.entryList({pattern}, QDir::Files)) {
-            const QString path = dir.filePath(name);
-            if (QFile::copy(data.filePath(name), path)) paths.append(path);
-        }
-        return paths;
-    }
 
 private slots:
     void initTestCase() {
@@ -75,14 +65,25 @@ private slots:
         QCOMPARE(extracted, textures);
     }
 
-    void everyEnemyModelIsDecompressed() {
-        const QStringList enemies = copy("E??.DAT");
-        QVERIFY(!enemies.isEmpty());
-
-        for (const QString& path : enemies) {
-            QCOMPARE(DC2ModelExtractor::extract(path.toStdString()), 0);
-            QVERIFY2(QFile::exists(path + ".model.0.decompressed"), qPrintable(path));
+    void everyModelIsFound() {
+        int models = 0, creatures = 0;
+        std::size_t animations = 0, victims = 0;
+        for (const QString& name : data.entryList({"*.DAT"}, QDir::Files)) {
+            const auto archive = Archive::parse(Archive::readFile(data.filePath(name).toStdString()));
+            if (!archive) continue;
+            for (const Archive::Entry& entry : archive->entries) {
+                if (entry.type != Archive::PackedData) continue;
+                for (const Model& model : Model::findAll(entry.data, entry.address)) {
+                    ++models;
+                    creatures += model.animations.size() > 1;
+                    animations += model.animations.size();
+                    victims += model.victimAnimations.size();
+                }
+            }
         }
+        qInfo() << models << "models," << creatures << "with several animations," << animations
+                << "animations and" << victims << "for victims";
+        QVERIFY(models > 0 && creatures > 0);
     }
 };
 

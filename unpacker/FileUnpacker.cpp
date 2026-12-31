@@ -8,7 +8,7 @@ FileUnpacker::FileUnpacker(std::string filename) : Unpacker (filename) {
 
 int FileUnpacker::unpack() {
     int numberOfchunks = this->dechunker->getNumberOfChunks();
-    this->extractImages(numberOfchunks / 7, 6, 0, 2, 4, 0);
+    this->extractImages(numberOfchunks / 7, 6, 0, 2, 3, 0);
 
     return 0;
 }

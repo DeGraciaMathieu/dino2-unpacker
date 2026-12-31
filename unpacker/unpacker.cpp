@@ -1,5 +1,7 @@
 #include "unpacker.h"
 
+#include <iterator>
+
 Unpacker::Unpacker(std::string filename) {
     this->filename = filename;
     this->inFile.open(filename.c_str(), std::ios::binary | std::ios::ate);
@@ -194,24 +196,13 @@ int Unpacker::findAndExtractRIFFFiles() {
 }
 
 void Unpacker::findRIFFFiles() {
-    char localBuffer[5] = {'\0'};
-    if (this->inFile.is_open()) {
-        while (inFile.read(localBuffer, 1))
-        {
-            if (localBuffer[0] == 'R') {
-                // inFile.seekg((unsigned int)inFile.tellg() - 1);
-                if (!inFile.read(localBuffer + 1, 3)) {
-                    break; // not enough bytes to form "RIFF"
-                }
-
-                if (strncmp(localBuffer, "RIFF", 4) == 0) {
-                    unsigned int startPos = (unsigned int)inFile.tellg() - 4;
-                    std::cout << "[DEBUG] Found RIFF header at 0x" << std::hex << startPos << "\n";
-                    this->WAVE_FILES.push_back(new WaveFile(startPos));
-                }
-            }
-        }
-        
+    this->inFile.clear();
+    this->inFile.seekg(0);
+    const std::string content((std::istreambuf_iterator<char>(this->inFile)), std::istreambuf_iterator<char>());
+    // "RIFF" alone can be a coincidence: check the kind of file that follows.
+    for (size_t start = content.find("RIFF"); start != std::string::npos; start = content.find("RIFF", start + 1)) {
+        if (start + 12 > content.size() || content.compare(start + 8, 4, "WAVE") != 0) continue;
+        this->WAVE_FILES.push_back(new WaveFile(start));
     }
 }
 
@@ -247,7 +238,6 @@ void Unpacker::extractRIFFFile(std::string outFilename, WaveFile* waveFile) {
                       (unsigned char) WAVE_SIZE[1] << 8 |
                       (unsigned char) WAVE_SIZE[0] << 0 );
     waveFile->setSize(WAVE_FILE_SIZE);
-    std::cout << "[DEBUG] Wave size: 0x" << WAVE_FILE_SIZE << " bytes" << '\n';
     // and now to make a new file in a memory (header and size info)
     char* WAVE_FILE = new char[WAVE_FILE_SIZE];
     for (int i = 0; i < 4; i++) {

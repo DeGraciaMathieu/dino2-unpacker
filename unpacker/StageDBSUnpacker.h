@@ -1,31 +1,31 @@
-#ifndef StageDBSUnpacker_H
-#define StageDBSUnpacker_H
+#pragma once
 
-#include <cstring>
 #include "unpacker.h"
-#include <vector>
-#include <QPixmap>
-#include <QString>
-#include <QRgb>
-#include <QDebug>
-#include <QVector>
+#include "../archive/Archive.h"
 
+/**
+ * Backgrounds of a stage, one per camera.
+ *
+ * Each one is an archive holding the picture, and the pieces of scenery that
+ * are drawn again over the characters when they walk behind them.
+ */
 class StageDBSUnpacker : public Unpacker {
-    public:
-        StageDBSUnpacker(std::string filename);
-        ~StageDBSUnpacker();
+public:
+    static constexpr int WIDTH = 320;
+    static constexpr int HEIGHT = 240;
 
-        int unpack();
-        std::string getName();
+    struct Background {
+        Bytes jpeg;
+        /// Pieces of scenery in front of the characters, transparent elsewhere.
+        QImage overlay;
+        /// Distance of each piece from the camera, 0 where there is none.
+        QImage depth;
+    };
 
-        QVector<QRgb> colors;
+    StageDBSUnpacker(std::string filename);
 
-    private:
-        const int JPEG_START_LENGTH = 12;
-        const unsigned char JPEG_START[12] = {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01};
-        std::vector<size_t> jpegStartPoints;
+    int unpack() override;
+    std::string getName() override;
 
-        bool isChunkJPEGStart(char* chunk);
+    static std::vector<Background> read(const Bytes& file);
 };
-
-#endif // StageDBSUnpacker_H

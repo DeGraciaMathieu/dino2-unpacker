@@ -1,69 +1,98 @@
 #include "StageDBSUnpacker.h"
 
-StageDBSUnpacker::StageDBSUnpacker(std::string filename) : Unpacker (filename) {}
+#include <filesystem>
+#include <iomanip>
+#include <sstream>
 
-StageDBSUnpacker::~StageDBSUnpacker() {}
+#include "../archive/Lzss.h"
+#include "../archive/VideoMemory.h"
 
-int StageDBSUnpacker::unpack() {
-    if (inFile.is_open()) {
-        this->dechunker->dechunk();
-        size_t total = dechunker->getNumberOfChunks();
-        int imageNumber = 0;
+namespace {
 
-        for (int i=0; i<dechunker->getNumberOfChunks(); i++) {
-            if (this->isChunkJPEGStart(dechunker->getChunkAt(i))) {
-                jpegStartPoints.push_back(i);
+// Pieces are 16x16 pixels, stored with a border of one pixel on each side.
+constexpr int PIECE = 16;
+constexpr int STORED_PIECE = PIECE + 2;
+constexpr std::size_t PIECE_SIZE = STORED_PIECE * STORED_PIECE * 2;
+constexpr std::uint16_t OPAQUE = 0x8000;
+
+/// The list starts with a count, then has a column, a row and a distance.
+void drawPieces(const Bytes& list, const Bytes& pixels, StageDBSUnpacker::Background& background) {
+    const std::size_t count = list.size() < 4 ? 0 : readU32(list, 0);
+    if (count == 0 || list.size() < 4 + count * 4 || pixels.size() < count * PIECE_SIZE) return;
+
+    background.overlay = QImage(StageDBSUnpacker::WIDTH, StageDBSUnpacker::HEIGHT, QImage::Format_ARGB32);
+    background.overlay.fill(0);
+    background.depth = QImage(StageDBSUnpacker::WIDTH, StageDBSUnpacker::HEIGHT, QImage::Format_Grayscale16);
+    background.depth.fill(0);
+
+    for (std::size_t piece = 0; piece < count; ++piece) {
+        const int left = list[4 + piece * 4] * PIECE;
+        const int top = list[5 + piece * 4] * PIECE;
+        const std::uint16_t distance = readU16(list, 6 + piece * 4);
+        if (left >= StageDBSUnpacker::WIDTH || top >= StageDBSUnpacker::HEIGHT) continue;
+        for (int y = 0; y < PIECE; ++y) {
+            auto* depth = reinterpret_cast<std::uint16_t*>(background.depth.scanLine(top + y));
+            for (int x = 0; x < PIECE; ++x) {
+                const std::size_t pixel = (y + 1) * STORED_PIECE + x + 1;
+                const std::uint16_t value = readU16(pixels, piece * PIECE_SIZE + pixel * 2);
+                if (!(value & OPAQUE)) continue;
+                background.overlay.setPixel(left + x, top + y, VideoMemory::colour(value));
+                depth[left + x] = distance;
             }
         }
-
-        if (jpegStartPoints.size() != 0) {
-            if (!std::filesystem::is_directory(filename+"_jpgs")){
-                std::filesystem::create_directory(filename+"_jpgs");
-            }
-            jpegStartPoints.push_back(dechunker->getNumberOfChunks());
-        } else {
-            std::cout << "[INFO] No JPEG files found" << '\n';
-        }
-
-        for (size_t i = 0; i < jpegStartPoints.size() - 1; i++) {
-            size_t startIndex = jpegStartPoints.at(i);
-            std::cout << "[DEBUG] JPEG start found in chunk " << startIndex << '\n';
-
-            std::ostringstream newName;
-            newName.fill('0');
-            newName << filename << "_jpgs/" << std::setw(2) << i << ".jpg";
-            std::string outFilename = newName.str();
-            
-            outFile.open(outFilename, std::fstream::binary);
-            for (size_t j = startIndex; j < jpegStartPoints[i+1]; j++) {
-                outFile.write(dechunker->getChunkAt(j), dechunker->getChunkSize());
-            }
-            outFile.close();
-            
-            std::cout << "[INFO] JPEG saved as " << outFilename << '\n';
-        }
-        
-        // if (!std::filesystem::is_directory("ITEM_u")){
-        //     std::filesystem::create_directory("ITEM_u");
-        // }
-        
-        inFile.close();
-        std::cout << "[DEBUG] Closed file " << filename << '\n';
-
-    } else {
-        std::clog << "Error opening  " << filename;
     }
-    return 0;
 }
 
-bool StageDBSUnpacker::isChunkJPEGStart(char* chunk) {
-    for (size_t i = 0; i < JPEG_START_LENGTH; i++) {
-        if ((unsigned char)chunk[i] != JPEG_START[i]) {
-            return false;
+} // namespace
+
+StageDBSUnpacker::StageDBSUnpacker(std::string filename) : Unpacker(filename) {}
+
+std::vector<StageDBSUnpacker::Background> StageDBSUnpacker::read(const Bytes& file) {
+    std::vector<Background> backgrounds;
+    std::size_t offset = 0;
+    while (const auto archive = Archive::parse(file, offset)) {
+        const auto& entries = archive->entries;
+        if (entries.size() >= 2) {
+            Background background;
+            background.jpeg = entries[1].data;
+            if (entries.size() == 4 && entries[3].type == Archive::Data) {
+                Bytes pixels;
+                if (Lzss::decompress(entries[3].data, pixels)) {
+                    drawPieces(entries[0].data, pixels, background);
+                }
+            }
+            backgrounds.push_back(std::move(background));
         }
+        offset = archive->end;
+    }
+    return backgrounds;
+}
+
+int StageDBSUnpacker::unpack() {
+    const std::vector<Background> backgrounds = read(Archive::readFile(filename));
+    if (backgrounds.empty()) {
+        std::cout << "[ERROR] No background found in " << filename << '\n';
+        return 1;
     }
 
-    return true;
+    const std::string directory = filename + "_jpgs/";
+    std::filesystem::create_directory(directory);
+    bool saved = true;
+    for (std::size_t i = 0; i < backgrounds.size(); ++i) {
+        const Background& background = backgrounds[i];
+        std::ostringstream name;
+        name << directory << std::setfill('0') << std::setw(2) << i;
+
+        std::ofstream jpeg(name.str() + ".jpg", std::ios::binary);
+        jpeg.write(reinterpret_cast<const char*>(background.jpeg.data()), background.jpeg.size());
+        saved &= static_cast<bool>(jpeg);
+        if (!background.overlay.isNull()) {
+            saved &= background.overlay.save(QString::fromStdString(name.str() + ".overlay.png"));
+            saved &= background.depth.save(QString::fromStdString(name.str() + ".depth.png"));
+        }
+        std::cout << "[INFO] Saved " << name.str() << ".jpg\n";
+    }
+    return saved ? 0 : 1;
 }
 
 std::string StageDBSUnpacker::getName() {

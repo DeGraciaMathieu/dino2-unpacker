@@ -9,7 +9,7 @@ constexpr std::size_t BONE = 0x14;
 constexpr std::size_t VERTEX = 8;
 constexpr std::size_t TRIANGLE = 12;
 constexpr std::size_t QUAD = 16;
-constexpr std::size_t ANIMATION_HEADER = 0x10;
+constexpr std::size_t ANIMATION_HEADER = 0x14;
 constexpr std::size_t MAX_BONES = 64;
 constexpr std::size_t MAX_POSES = 2000;
 constexpr std::size_t MAX_ANIMATED_BONES = 32;
@@ -79,7 +79,6 @@ bool readMesh(const Bytes& block, const Header& header, Model& model) {
 }
 
 /// A pose has a header, one rotation per bone, and is aligned on 4 bytes.
-/// The angles are stored in the order z, y, x.
 std::size_t poseSize(std::size_t bones) {
     return (16 + bones * 6 + 3) / 4 * 4;
 }
@@ -91,8 +90,8 @@ bool isAnimation(const Bytes& block, std::size_t poses, std::size_t count, std::
     if (poses > block.size() || count * size > block.size() - poses) return false;
     std::uint16_t date = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        const std::uint16_t duration = readU16(block, poses + i * size + 6);
-        if (readU16(block, poses + i * size + 4) != date || duration == 0 || duration > MAX_DURATION) return false;
+        const std::uint16_t duration = readU16(block, poses + i * size + 2);
+        if (readU16(block, poses + i * size) != date || duration == 0 || duration > MAX_DURATION) return false;
         date += duration;
     }
     return true;
@@ -102,15 +101,9 @@ Model::Animation readPoses(const Bytes& block, std::size_t poses, std::size_t co
     Model::Animation animation;
     for (std::size_t i = 0; i < count; ++i) {
         const std::size_t pose = poses + i * poseSize(bones);
-        Model::Pose current{readU16(block, pose + 6), readVector(block, pose + 8), 0, {}};
-        for (std::size_t bone = 0; bone < bones; ++bone) {
-            const Model::Vector stored = readVector(block, pose + 16 + bone * 6);
-            current.rotations.push_back({stored[2], stored[1], stored[0]});
-        }
-        // Where other bones have an angle around y, the root has the distance
-        // covered: it is the opposite of the slide of the foot on the ground.
-        current.advance = current.rotations[0][1];
-        current.rotations[0][1] = 0;
+        // The distance covered is the opposite of the slide of the foot on the ground.
+        Model::Pose current{readU16(block, pose + 2), readVector(block, pose + 4), readVector(block, pose + 10)[2], {}};
+        for (std::size_t bone = 0; bone < bones; ++bone) current.rotations.push_back(readVector(block, pose + 16 + bone * 6));
         animation.push_back(std::move(current));
     }
     return animation;
